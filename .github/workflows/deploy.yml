@@ -10,16 +10,25 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: 'pages'
-  cancel-in-progress: true
-
 jobs:
-  build_site:
+  deploy:
     runs-on: ubuntu-latest
+    concurrency:
+      # Concurrency groups are repository-wide, including across workflows.
+      # Hold the lock for checkout, build, and deploy; never cancel an active
+      # Pages deployment. GitHub retains at most one pending run per group.
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          # Acquire the shared Pages lock before checkout/build so queued runs
+          # use the latest main revision, not an older event SHA.
+          ref: main
 
       - name: Install Node.js
         uses: actions/setup-node@v6
@@ -44,14 +53,6 @@ jobs:
         with:
           # This is the default output directory for adapter-static
           path: 'build/'
-
-  deploy:
-    needs: build_site
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
