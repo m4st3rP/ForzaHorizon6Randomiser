@@ -13,14 +13,25 @@ A web-based tool built with SvelteKit to randomly generate event constraints for
 ## Features
 
 - **Grouped Categories**: Customise your experience by selecting categories from three distinct groups:
-    - **Car**: Class, Type, Country, Manufacturer, Year, Value, Drivetrain, and more.
-    - **Track**: Track Name, Subtype, Laps, Season, Weather, and Time of Day.
-    - **Horizon Play**: Play Type, Collisions, and specific Horizon-themed constraints.
-- **Activity Presets**: Quickly apply curated sets of categories for different playstyles, such as *Racing*, *Cruising*, *Authentic*, or *Horizon Play*.
-- **Collection Filtering**: Tailor the car pool to your garage by enabling or disabling cars based on how they are acquired (e.g., excluding "Hard-to-Find" or "DLC" cars).
-- **Deterministic Seeds**: Every roll generates a unique seed in the URL. Share the link with friends to ensure everyone is racing with the exact same constraints.
-- **Multi-Output Rolls**: Roll for multiple results per category (e.g., 3 different cars to choose from for a single race).
-- **Result Locking**: Lock specific results you like while re-rolling the rest of the event.
+    - **Car**: Class, type, country, manufacturer, year, value, drivetrain, and more.
+    - **Track**: Track name, type/subtype, laps, season, weather, and time of day.
+    - **Horizon Play** and **PR Stunts**: Play/event constraints and stunt names/types.
+- **Presets and custom selection**: Use presets such as *Racing*, *Cruising*, *Authentic*, *Cars*, *Tracks*, or *Stunts*, or select categories individually.
+- **Collection filtering**: Include or exclude cars by acquisition source to better match your garage.
+- **Roll settings**: Request 1–12 outputs per category, restrict the lap range (1–99), and optionally require unique complete combinations. Related car, race, and stunt choices are compatible within each output. Derived choices are weighted by the number of eligible underlying records after filters; standalone options are equally likely. Unique mode samples complete combinations without replacement, so individual category values may repeat. If the eligible combination pool is smaller than requested, the exact number returned and the shortfall are reported.
+- **Locks**: Lock individual results (or all current results) and reroll the rest.
+- **Custom categories**: Define your own named categories and option lists. These are personal settings, not edits to the bundled game data.
+- **Save and transfer settings**: Settings are saved in this browser when available. Export settings as JSON, validate and import a JSON settings document, or create/copy a share URL. Shared settings include the seed and language as well as roll settings and custom categories.
+
+## Using and sharing results
+
+Choose categories and any car acquisition filters, set the number of outputs and optional lap/uniqueness rules, then select **Roll**. Use locks to keep results while rolling again. The share link represents the current settings and seed, not a snapshot of displayed results. Someone opening it gets the same roll only while using the same bundled data and application logic.
+
+Opening a valid settings URL takes precedence over saved browser settings for that session. It does not silently overwrite the saved settings; use **Save these settings to this browser** if you want to keep them locally. Normal settings changes are persisted in browser local storage where available. Imported settings are validated before they are applied.
+
+**Privacy and limitations:** A share URL contains its settings in an encoded query parameter; it is not encrypted or private. Anyone with the URL can inspect or forward its contents, so do not put sensitive information in custom category names or values. The application has no server-side user account or synchronization. Results are generated from the data bundled with the deployed site, not live game data. A seed is deterministic for the same settings, data, and engine version, but results can change when bundled data or randomizer logic changes. Shared URLs can be too long for browser or messaging-service limits; use JSON export/import to transfer settings instead (it does not share a result snapshot).
+
+The interface supports English and German. German data labels are editorial translations and have not been verified against an authoritative German FH6 terminology source; proper names generally remain in their source form. Do not treat translated labels as official game terminology.
 
 ## Data Configuration
 
@@ -59,7 +70,11 @@ To refresh the car data with the latest additions from the official website, run
 pnpm run update-cars
 ```
 
-This script scrapes the latest information, updates `static/data/cars.csv`, and refreshes the "Data Date" displayed in the application footer.
+This script fetches the official page at `https://forza.net/fh6cars`. Before writing, it requires a successful HTTP response, the expected seven table headers, non-empty make/name/type/class/country fields, well-formed rows, and at least 100 cars (and at least 80% of the current list). It stages both output files and restores the originals if a replacement fails. The source date may be a day (`Updated 5 Dec 2026`, stored as `2026-12-05`) or a month (`Updated November 2026`, stored at month precision as `2026-11`). Identical car data does not produce a date-only update; an unavailable source date is preserved when the cars have not changed.
+
+The **Update car data** GitHub Actions workflow runs daily or via **Actions → Update car data → Run workflow**. It commits only `static/data/cars.csv` and `static/data/data_date.txt`; the same run explicitly builds and deploys a changed list to GitHub Pages (the default `GITHUB_TOKEN` push does not start another push workflow). Both the regular Pages workflow and this update workflow use the same job-level `pages` concurrency lock, held from checkout/build through deployment. Each checks out the latest `main` only after acquiring that lock, so concurrent pushes do not let an older build overwrite a newer deployment. GitHub allows one running and one pending job per concurrency group; a newer pending run may replace an older pending run, but it checks out current `main` when it acquires the lock. The updater retains its separate workflow-level lock to prevent overlapping update/commit runs. Repository Actions settings must allow GitHub Actions to create and approve commits, and the repository must have Pages configured for GitHub Actions. The workflow token needs contents write and Pages deployment permissions. Validation or build/deploy failures are visible in the Actions run; after a failure, inspect the logs and rerun once the cause is fixed. No invalid response is committed or deployed.
+
+Only the car list is refreshed automatically by this workflow. Other bundled categories (including races, stunts, and option lists) depend on the repository's current static data and may not reflect later game updates. Check the displayed data date and report stale or incorrect data through the linked GitHub issue tracker.
 
 ## Local Development
 
