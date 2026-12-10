@@ -370,8 +370,21 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 	},
 	car_class: { D: 'D', C: 'C', B: 'B', A: 'A', S1: 'S1', S2: 'S2', X: 'X' },
 	car_value: { Cheap: 'Günstig', 'Mid-Range': 'Mittlerer Preis', Expensive: 'Teuer' },
-	tracktype: { Road: 'Streckenrennen', Dirt: 'Schotterrennen', Street: 'Straßenrennen', 'Cross-Country': 'Querfeldeinrennen' },
+	track: {
+		'Shirakawa Circuit': 'Shirakawa-Rundkurs',
+		'Airfield Trail': 'Flugplatz-Strecke',
+		'Wind Farm Cross-Country': 'Windpark-Querfeldein'
+	},
+	tracktype: {
+		Road: 'Streckenrennen', Dirt: 'Schotterrennen', Street: 'Straßenrennen',
+		'Cross Country': 'Querfeldeinrennen', 'Cross-Country': 'Querfeldeinrennen',
+		Drag: 'Beschleunigungsrennen', Touge: 'Touge'
+	},
 	track_subtype: { Circuit: 'Rundkurs', Sprint: 'Sprint', Touge: 'Touge' },
+	pr_stunt_name: {
+		'River Split': 'Flussgabel',
+		'Highway View': 'Highway-Ansicht'
+	},
 	collection: {
 		Aftermarket: 'Aftermarket', Autoshow: 'Autoshow', 'Autoshow DLC': 'Autoshow-DLC',
 		'Collection Journal': 'Sammeljournal', Loyalty: 'Treuebonus',
@@ -430,7 +443,13 @@ export function translateDataValue(
 	if (dataset === 'collection' && value.includes(', ')) {
 		return value.split(', ').map((part) => dataTranslations.collection?.[part] ?? part).join(', ');
 	}
-	return dataTranslations[dataset]?.[value] ?? value;
+	// Race CSV fields contain padding after delimiters. Normalize only the
+	// display lookup, not the underlying value used by locks and shared URLs.
+	const lookupValue = dataset === 'track' || dataset === 'tracktype' ||
+		dataset === 'track_subtype' || dataset === 'pr_stunt_name'
+		? value.trim()
+		: value;
+	return dataTranslations[dataset]?.[lookupValue] ?? value;
 }
 
 /** Read the preference without making module import depend on a browser. */

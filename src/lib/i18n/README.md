@@ -56,11 +56,22 @@ current availability. The German locale URL of the official
 it does not establish localized category names. FH5 sources examined previously
 were English only, so no FH5 German terms are asserted here.
 
-Car model/manufacturer names, race names, PR-stunt names, and other proper
-names are deliberately left in their source form. German labels exist for
-generic race/stunt types and taxonomic option values, not the proper-name
-records. A few source spellings/aliases are retained as input keys rather than
-corrected, so localization does not mutate data identity.
+The [English FH6 starting guide](https://forza.net/news/forza-horizon-6-first-drive)
+and its [official German Steam announcement](https://steamcommunity.com/app/2483190/announcements/?l=german)
+identify the same starting events. They support these display-name mappings:
+Shirakawa Circuit → Shirakawa-Rundkurs, Airfield Trail → Flugplatz-Strecke,
+Wind Farm Cross-Country → Windpark-Querfeldein, River Split → Flussgabel and
+Highway View → Highway-Ansicht. The English CSV uses a hyphen in
+`Wind Farm Cross-Country`; the guide omits it. The German article has a space
+before the hyphen in “Shirakawa -Rundkurs”; the display uses the normal
+hyphenated spelling. The sources are web copy, not a complete in-game glossary.
+
+Other race and PR-stunt names without verified translations, as well as car
+model and manufacturer names, currently fall back to their source form rather
+than inventing labels that may not match the game. A few source
+spellings/aliases are retained as input keys rather than corrected, so
+localization does not mutate data identity. Race type and subtype lookups
+ignore surrounding CSV padding for display only.
 
 Add reviewed translations by stable source value, never by translated label.
 Record exact sources and the terminology they verify here; do not extend their

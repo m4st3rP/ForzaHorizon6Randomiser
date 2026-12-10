@@ -69,6 +69,23 @@ describe('localisation foundation', () => {
 		expect(t('ui.outputs', 'de')).toBe('Ergebnisse pro Kategorie');
 	});
 
+	it('translates padded race CSV values and documented event names without changing identifiers', () => {
+		const paddedType = ' Cross Country';
+		const paddedSubtype = ' Circuit';
+		expect(translateDataValue('tracktype', paddedType, 'de')).toBe('Querfeldeinrennen');
+		expect(translateDataValue('tracktype', ' Road', 'de')).toBe('Streckenrennen');
+		expect(translateDataValue('tracktype', ' Drag', 'de')).toBe('Beschleunigungsrennen');
+		expect(translateDataValue('track_subtype', paddedSubtype, 'de')).toBe('Rundkurs');
+		expect(translateDataValue('track', 'Shirakawa Circuit', 'de')).toBe('Shirakawa-Rundkurs');
+		expect(translateDataValue('track', 'Airfield Trail', 'de')).toBe('Flugplatz-Strecke');
+		expect(translateDataValue('track', 'Wind Farm Cross-Country', 'de')).toBe('Windpark-Querfeldein');
+		expect(translateDataValue('pr_stunt_name', 'River Split', 'de')).toBe('Flussgabel');
+		expect(translateDataValue('pr_stunt_name', 'Highway View', 'de')).toBe('Highway-Ansicht');
+		expect(translateDataValue('tracktype', paddedType, 'en')).toBe(paddedType);
+		expect(translateDataValue('track', 'Unverified Circuit', 'de')).toBe('Unverified Circuit');
+		expect(paddedType).toBe(' Cross Country');
+	});
+
 	it('leaves proper names and unrecognized option values unchanged', () => {
 		expect(translateDataValue('race_name', 'The Goliath', 'de')).toBe('The Goliath');
 		expect(translateDataValue('pr_stunt_name', 'Mt. Fuji View', 'de')).toBe('Mt. Fuji View');

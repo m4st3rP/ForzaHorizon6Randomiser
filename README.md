@@ -31,7 +31,7 @@ Opening a valid settings URL takes precedence over saved browser settings for th
 
 **Privacy and limitations:** A share URL contains its settings in an encoded query parameter; it is not encrypted or private. Anyone with the URL can inspect or forward its contents, so do not put sensitive information in custom category names or values. The application has no server-side user account or synchronization. Results are generated from the data bundled with the deployed site, not live game data. A seed is deterministic for the same settings, data, and engine version, but results can change when bundled data or randomizer logic changes. Shared URLs can be too long for browser or messaging-service limits; use JSON export/import to transfer settings instead (it does not share a result snapshot).
 
-The interface supports English and German. German data labels are editorial translations and have not been verified against an authoritative German FH6 terminology source; proper names generally remain in their source form. Do not treat translated labels as official game terminology.
+The interface supports English and German. Some German terms and event names are supported by official FH6 web sources; other labels are editorial or remain in English where a translation has not been verified. See `src/lib/i18n/README.md` for sources and limitations. Web wording is not necessarily identical to the in-game menus.
 
 ## Data Configuration
 
