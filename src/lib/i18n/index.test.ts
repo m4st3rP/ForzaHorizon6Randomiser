@@ -20,10 +20,10 @@ describe('localisation foundation', () => {
 
 	it('covers bundled standalone option values and car taxonomy in German', () => {
 		const localizedOptions: Array<[string, string, string]> = [
-			['car_type', 'Classic Rally', 'Klassische Rallye'],
+			['car_type', 'Classic Rally', 'Klassische Rallyewagen'],
 			['car_type', 'Hot Hatch', 'Kompaktsportler'],
 			['broader_car_categories', 'Sports Cars', 'Sportwagen'],
-			['horizon_special', 'Total AWD', 'Allradantrieb komplett'],
+			['horizon_special', 'Total AWD', 'Alle Allradfahrzeuge'],
 			['horizon_special', 'Reasonably Prices Cars', 'Erschwingliche Autos'],
 			['season', 'Autumn', 'Herbst'],
 			['weather', 'Heavy Precipitation', 'Starker Niederschlag'],
@@ -33,24 +33,40 @@ describe('localisation foundation', () => {
 			['camera', 'Far Chase', 'Verfolgerkamera (weit)'],
 			['drivetrain', 'Front-Wheel Drive', 'Frontantrieb'],
 			['car_class', 'S2', 'S2'],
-			['tracktype', 'Cross-Country', 'Querfeldein'],
+			['tracktype', 'Cross-Country', 'Querfeldeinrennen'],
 			['track_subtype', 'Circuit', 'Rundkurs'],
 			['race_type', 'Drag', 'Beschleunigungsrennen'],
 			['race_subtype', 'Sprint', 'Sprint'],
 			['pr_stunt_type', 'Speed Trap', 'Blitzer'],
-			['horizon_play_type', 'Hide & Seek', 'Verstecken'],
-			['horizon_track_type', 'Dirt', 'Schotter'],
+			['horizon_play_type', 'Hide & Seek', 'Versteckspiel'],
+			['horizon_track_type', 'Dirt', 'Schotterrennen'],
 			['horizon_class', 'Random', 'Zufällig'],
 			['horizon_drivetrain', 'Random', 'Zufällig'],
 			['horizon_collisions', 'Off', 'Aus'],
 			['countries', 'Germany', 'Deutschland'],
-			['collection', 'Autoshow, Wheelspin', 'Autoshow, Superlos'],
+			['collection', 'Autoshow, Wheelspin', 'Autoshow, Wheelspin'],
 			['car_value', 'Cheap', 'Günstig']
 		];
 
 		for (const [dataset, sourceValue, expected] of localizedOptions) {
 			expect(translateDataValue(dataset, sourceValue, 'de')).toBe(expected);
 		}
+	});
+
+	it('preserves meaningful distinctions and official FH6 terminology in German', () => {
+		for (const dataset of ['race_type', 'tracktype', 'horizon_track_type']) {
+			expect(translateDataValue(dataset, 'Road', 'de')).toBe('Streckenrennen');
+			expect(translateDataValue(dataset, 'Street', 'de')).toBe('Straßenrennen');
+		}
+		expect(translateDataValue('car_type', 'Classic Sports Cars', 'de')).not.toBe(
+			translateDataValue('car_type', 'Retro Sports Cars', 'de')
+		);
+		expect(translateDataValue('horizon_play_type', 'Spec Racing', 'de')).toBe('Talentrennen');
+		expect(translateDataValue('pr_stunt_type', 'Drift Zone', 'de')).toBe('Drift-Zone');
+		expect(translateDataValue('collection', 'Collection Journal, Wheelspin', 'de'))
+			.toBe('Sammeljournal, Wheelspin');
+		expect(t('group.horizon_play', 'de')).toBe('Horizon-Play');
+		expect(t('ui.outputs', 'de')).toBe('Ergebnisse pro Kategorie');
 	});
 
 	it('leaves proper names and unrecognized option values unchanged', () => {

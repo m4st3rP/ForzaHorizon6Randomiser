@@ -152,11 +152,11 @@ const translations = {
 		'ui.titleAuthentic': 'Fokus auf realistische Details',
 		'ui.titleCars': 'Nur Autokategorien',
 		'ui.titleTracks': 'Nur Streckenkategorien',
-		'ui.titlePlay': 'Nur Horizon-Spiel-Kategorien',
+		'ui.titlePlay': 'Nur Horizon-Play-Kategorien',
 		'ui.titleStunts': 'Fokus auf PR-Stunts',
-		'ui.title': 'Forza Horizon 6 Randomisierer',
+		'ui.title': 'Forza Horizon 6 Zufallsgenerator',
 		'ui.configuration': 'Konfiguration',
-		'ui.outputs': 'Ausgaben pro Kategorie',
+		'ui.outputs': 'Ergebnisse pro Kategorie',
 		'ui.activeCategories': 'Aktive Kategorien',
 		'ui.presets': 'Voreinstellungen',
 		'ui.all': 'Alle',
@@ -167,16 +167,16 @@ const translations = {
 		'ui.authentic': 'Authentisch',
 		'ui.cars': 'Autos',
 		'ui.tracks': 'Strecken',
-		'ui.play': 'Spiel',
+		'ui.play': 'Horizon-Play',
 		'ui.stunts': 'Stunts',
 		'ui.carChoices': 'Autoauswahl',
 		'ui.trackChoices': 'Streckenauswahl',
-		'ui.horizonChoices': 'Horizon-Spiel-Auswahl',
+		'ui.horizonChoices': 'Horizon-Play-Auswahl',
 		'ui.stuntChoices': 'PR-Stunt-Auswahl',
 		'ui.allowSources': 'Autos nach Quelle zulassen',
 		'ui.enableSources': 'Alle Quellen aktivieren',
 		'ui.disableSources': 'Alle Quellen deaktivieren',
-		'ui.poolIncludes': 'Pool enthält derzeit',
+		'ui.poolIncludes': 'Aktuell verfügbar:',
 		'ui.roll': 'Würfeln',
 		'ui.lockAll': 'Alle sperren',
 		'ui.unlockAll': 'Alle entsperren',
@@ -200,7 +200,7 @@ const translations = {
 		'ui.minLaps': 'Mindestrunden',
 		'ui.maxLaps': 'Maximalrunden',
 		'ui.uniqueCombinations': 'Nur vollständige, einzigartige Kombinationen',
-		'ui.shortfall': 'Die gewünschte Anzahl an Ausgaben konnte nicht erreicht werden',
+		'ui.shortfall': 'Die gewünschte Anzahl an Ergebnissen konnte nicht erzeugt werden',
 		'ui.availableCombinations': 'Verfügbare unterschiedliche Kombinationen',
 		'ui.rollLimit': 'Grund',
 		'ui.reason.no-eligible-records': 'Keine geeigneten Datensätze',
@@ -227,7 +227,7 @@ const translations = {
 		'ui.imported': 'Einstellungen importiert und angewendet.',
 		'ui.confirmImport': 'Geprüfte Einstellungen importieren? Dadurch werden die aktuellen Einstellungen ersetzt.',
 		'ui.applyImport': 'Import bestätigen und anwenden',
-		'ui.shareNotice': 'Freigabelinks zeigen ihre Einstellungen allen Empfängern. Ergebnisse verwenden die aktuellen gebündelten Daten und können sich nach Datenaktualisierungen ändern.',
+		'ui.shareNotice': 'Alle, die den Freigabelink erhalten, können die darin enthaltenen Einstellungen sehen. Die Ergebnisse basieren auf den mitgelieferten Daten und können sich nach einer Datenaktualisierung ändern.',
 		'ui.shareCreated': 'Freigabelink erstellt.',
 		'ui.saveLocally': 'Diese Einstellungen in diesem Browser speichern',
 		'ui.storageUnavailable': 'Einstellungen konnten nicht gespeichert werden, da der Browserspeicher nicht verfügbar ist.',
@@ -269,7 +269,7 @@ const translations = {
 		'category.pr_stunt_type': 'Typ',
 		'group.car': 'Auto',
 		'group.track': 'Strecke',
-		'group.horizon_play': 'Horizon-Spiel',
+		'group.horizon_play': 'Horizon-Play',
 		'group.pr_stunts': 'PR-Stunts'
 	}
 } as const;
@@ -278,31 +278,31 @@ const translations = {
 const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 	car_type: {
 		Buggies: 'Buggys', 'Classic Muscle': 'Klassische Muscle-Cars',
-		'Classic Racers': 'Klassische Rennwagen', 'Classic Rally': 'Klassische Rallye',
+		'Classic Racers': 'Klassische Rennwagen', 'Classic Rally': 'Klassische Rallyewagen',
 		'Classic Sports Cars': 'Klassische Sportwagen', 'Cult Cars': 'Kultautos',
-		'Drift Cars': 'Driftwagen', Eclectics: 'Exoten',
-		'Eclectic Domestics': 'Vielfältige heimische Fahrzeuge',
-		'Electic Domestics': 'Vielfältige heimische Fahrzeuge',
-		'Extreme Track Toys': 'Extreme Track-Spielzeuge', 'GT Cars': 'GT-Wagen',
-		'Hot Hatch': 'Kompaktsportler', Hypercars: 'Hyperwagen',
+		'Drift Cars': 'Driftwagen', Eclectics: 'Außergewöhnliche Autos',
+		'Eclectic Domestics': 'Ungewöhnliche Alltagsautos',
+		'Electic Domestics': 'Ungewöhnliche Alltagsautos',
+		'Extreme Track Toys': 'Extreme Rennstreckenautos', 'GT Cars': 'GT-Wagen',
+		'Hot Hatch': 'Kompaktsportler', Hypercars: 'Hypercars',
 		'Modern Muscle': 'Moderne Muscle-Cars', 'Modern Rally': 'Moderne Rallyewagen',
 		'Modern Sports Cars': 'Moderne Sportwagen', 'Modern Super Saloons': 'Moderne Supersportlimousinen',
 		'Modern Supercars': 'Moderne Supersportwagen', Offroad: 'Geländewagen',
 		"Pickups & 4x4's": 'Pick-ups und Geländewagen', 'Rally Monsters': 'Rallye-Monster',
-		'Rare Classics': 'Seltene Klassiker', 'Retro Hot Hatch': 'Klassische Kompaktsportler',
-		'Retro Muscle': 'Klassische Muscle-Cars', 'Retro Racers': 'Klassische Rennwagen',
-		'Retro Rally': 'Klassische Rallyewagen', 'Retro Sports Cars': 'Klassische Sportwagen',
-		'Retro Saloons': 'Klassische Limousinen', 'Retro Super Saloons': 'Klassische Supersportlimousinen',
-		'Retro Supercars': 'Klassische Supersportwagen',
+		'Rare Classics': 'Seltene Klassiker', 'Retro Hot Hatch': 'Retro-Kompaktsportler',
+		'Retro Muscle': 'Retro-Muscle-Cars', 'Retro Racers': 'Retro-Rennwagen',
+		'Retro Rally': 'Retro-Rallyewagen', 'Retro Sports Cars': 'Retro-Sportwagen',
+		'Retro Saloons': 'Retro-Limousinen', 'Retro Super Saloons': 'Retro-Sportlimousinen',
+		'Retro Supercars': 'Retro-Supersportwagen',
 		'Rods and Customs': 'Hot Rods und Umbauten',
 		'Sports Utility Heroes': 'Geländewagen-Ikonen', 'Super GT': 'Super-GT-Wagen',
-		'Super Hot Hatch': 'Super-Kompaktsportler', 'Track Toys': 'Track-Spielzeuge',
+		'Super Hot Hatch': 'Super-Kompaktsportler', 'Track Toys': 'Rennstreckenautos',
 		UTVs: 'UTVs', 'Unlimited Buggies': 'Unlimited-Buggys',
 		'Unlimited Offroad': 'Unlimited-Geländewagen', 'Utility Heroes': 'Nutzfahrzeug-Ikonen',
 		"UTV's": 'UTVs', 'Vans and Utility': 'Transporter und Nutzfahrzeuge'
 	},
 	broader_car_categories: {
-		Buggies: 'Buggys', Muscle: 'Muscle-Cars', 'Track Toys': 'Track-Spielzeuge',
+		Buggies: 'Buggys', Muscle: 'Muscle-Cars', 'Track Toys': 'Rennstreckenautos',
 		Rally: 'Rallye', 'Sports Cars': 'Sportwagen', 'Fun Stuff': 'Spaßfahrzeuge',
 		GT: 'GT-Wagen', 'Hot Hatch': 'Kompaktsportler', Supercars: 'Supersportwagen',
 		Saloons: 'Limousinen', Offroad: 'Geländewagen'
@@ -318,11 +318,11 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		Poland: 'Polen', Russia: 'Russland', 'South Africa': 'Südafrika', Taiwan: 'Taiwan'
 	},
 	horizon_special: {
-		'Total Rally': 'Rallye komplett', 'Total Supercars': 'Supersportwagen komplett',
-		'Total Sports Cars': 'Sportwagen komplett', 'Total Buggies & Offroad': 'Buggys und Geländewagen komplett',
-		'Total Muscle': 'Muscle-Cars komplett', 'Total AWD': 'Allradantrieb komplett',
-		'Total FWD': 'Frontantrieb komplett', 'Total RWD': 'Heckantrieb komplett',
-		'Track Life': 'Leben auf der Rennstrecke', 'Reasonably Prices Cars': 'Erschwingliche Autos',
+		'Total Rally': 'Alle Rallyewagen', 'Total Supercars': 'Alle Supersportwagen',
+		'Total Sports Cars': 'Alle Sportwagen', 'Total Buggies & Offroad': 'Alle Buggys und Geländewagen',
+		'Total Muscle': 'Alle Muscle-Cars', 'Total AWD': 'Alle Allradfahrzeuge',
+		'Total FWD': 'Alle Fahrzeuge mit Frontantrieb', 'Total RWD': 'Alle Fahrzeuge mit Heckantrieb',
+		'Track Life': 'Rennstreckenleben', 'Reasonably Prices Cars': 'Erschwingliche Autos',
 		'Collectors Series': 'Sammlerserie', 'Heavy Hitters!': 'Schwergewichte!',
 		'High Rollers': 'Die ganz Großen', 'Upgrade Heroes': 'Tuning-Helden',
 		'Homologation Heroes': 'Homologations-Helden', 'Daily Drivers': 'Alltagsautos',
@@ -334,14 +334,14 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Ferrari vs. McLaren': 'Ferrari gegen McLaren'
 	},
 	race_type: {
-		Road: 'Straße', Dirt: 'Schotter', Drag: 'Beschleunigungsrennen',
-		'Cross Country': 'Querfeldein', Touge: 'Touge', Street: 'Straße'
+		Road: 'Streckenrennen', Dirt: 'Schotterrennen', Drag: 'Beschleunigungsrennen',
+		'Cross Country': 'Querfeldeinrennen', Touge: 'Touge', Street: 'Straßenrennen'
 	},
 	race_subtype: { Circuit: 'Rundkurs', Sprint: 'Sprint' },
 	pr_stunt_type: {
 		Speed: 'Geschwindigkeit', Drift: 'Drift', Jump: 'Sprung',
 		'Speed Trap': 'Blitzer', 'Speed Zone': 'Blitzerzone', 'Danger Sign': 'Gefahrenschild',
-		'Drift Zone': 'Driftzone', Trailblazer: 'Trailblazer'
+		'Drift Zone': 'Drift-Zone', Trailblazer: 'Trailblazer'
 	},
 	season: {
 		Spring: 'Frühling', Summer: 'Sommer', Autumn: 'Herbst', Winter: 'Winter',
@@ -369,13 +369,13 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Rear-Wheel Drive': 'Heckantrieb', AWD: 'Allradantrieb', FWD: 'Frontantrieb', RWD: 'Heckantrieb'
 	},
 	car_class: { D: 'D', C: 'C', B: 'B', A: 'A', S1: 'S1', S2: 'S2', X: 'X' },
-	car_value: { Cheap: 'Günstig', 'Mid-Range': 'Mittelklasse', Expensive: 'Teuer' },
-	tracktype: { Road: 'Straße', Dirt: 'Schotter', Street: 'Straße', 'Cross-Country': 'Querfeldein' },
+	car_value: { Cheap: 'Günstig', 'Mid-Range': 'Mittlerer Preis', Expensive: 'Teuer' },
+	tracktype: { Road: 'Streckenrennen', Dirt: 'Schotterrennen', Street: 'Straßenrennen', 'Cross-Country': 'Querfeldeinrennen' },
 	track_subtype: { Circuit: 'Rundkurs', Sprint: 'Sprint', Touge: 'Touge' },
 	collection: {
 		Aftermarket: 'Aftermarket', Autoshow: 'Autoshow', 'Autoshow DLC': 'Autoshow-DLC',
-		'Collection Journal': 'Sammlungstagebuch', Loyalty: 'Treuebonus',
-		Seasonal: 'Saison', 'Treasure Cars': 'Schatzautos', Wheelspin: 'Superlos'
+		'Collection Journal': 'Sammeljournal', Loyalty: 'Treuebonus',
+		Seasonal: 'Saisonbelohnung', 'Treasure Cars': 'Schatzautos', Wheelspin: 'Wheelspin'
 	},
 	rarity: {
 		Common: 'Gewöhnlich', Rare: 'Selten', Epic: 'Episch', Legendary: 'Legendär',
@@ -386,14 +386,14 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		Dashboard: 'Armaturenbrett', Hood: 'Motorhaube', Bumper: 'Stoßstange'
 	},
 	horizon_play_type: {
-		'Horizon Racing': 'Horizon-Rennen', 'Spec Racing': 'Spec-Rennen',
+		'Horizon Racing': 'Horizon-Rennen', 'Spec Racing': 'Talentrennen',
 		'Touge Showdown': 'Touge-Duell', 'Horizon Drift': 'Horizon-Drift',
-		'The Eliminator': 'The Eliminator', 'Hide & Seek': 'Verstecken',
-		'Custom Racing': 'Benutzerdefiniertes Rennen', 'Custom Drift': 'Benutzerdefiniertes Drift',
+		'The Eliminator': 'Eliminator', 'Hide & Seek': 'Versteckspiel',
+		'Custom Racing': 'Benutzerdefiniertes Rennen', 'Custom Drift': 'Benutzerdefiniertes Driften',
 		'Series Champions Leaderboards': 'Serienmeister-Bestenlisten'
 	},
 	horizon_track_type: {
-		Road: 'Straße', Dirt: 'Schotter', 'Cross-Country': 'Querfeldein', Street: 'Straße'
+		Road: 'Streckenrennen', Dirt: 'Schotterrennen', 'Cross-Country': 'Querfeldeinrennen', Street: 'Straßenrennen'
 	},
 	horizon_class: { Random: 'Zufällig' },
 	horizon_drivetrain: { Random: 'Zufällig' },
