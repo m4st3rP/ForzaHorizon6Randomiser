@@ -1,13 +1,15 @@
 Car_Type,Category
 Buggies,Buggies
 Classic Muscle,Muscle
-Classic Racers,Track Toys
+Classic Racers,Track & Race
 Classic Rally,Rally
 Classic Sports Cars,Sports Cars
-Cult Cars,Fun Stuff
-Drift Cars,Track Toys
-Eclectics,Fun Stuff
-Extreme Track Toys,Track Toys
+Cult Cars,Classics & Curiosities
+Drift Cars,Track & Race
+Eclectic Domestics,Classics & Curiosities
+Eclectics,Classics & Curiosities
+Electic Domestics,Classics & Curiosities
+Extreme Track Toys,Track & Race
 GT Cars,GT
 Hot Hatch,Hot Hatch
 Hypercars,Supercars
@@ -16,23 +18,26 @@ Modern Rally,Rally
 Modern Sports Cars,Sports Cars
 Modern Super Saloons,Saloons
 Modern Supercars,Supercars
-Offroad,Offroad
-Pickups & 4x4's,Offroad
+Offroad,Offroad & Utility
+Pickups & 4x4's,Offroad & Utility
 Rally Monsters,Rally
-Rare Classics,Fun Stuff
+Rare Classics,Classics & Curiosities
 Retro Hot Hatch,Hot Hatch
 Retro Muscle,Muscle
-Retro Racers,Track Toys
+Retro Racers,Track & Race
 Retro Rally,Rally
 Retro Sports Cars,Sports Cars
 Retro Saloons,Saloons
+Retro Super Saloons,Saloons
 Retro Supercars,Supercars
-Rods and Customs,Fun Stuff
-Sports Utility Heroes,Offroad
+Rods and Customs,Muscle
+Sports Utility Heroes,Offroad & Utility
 Super GT,GT
 Super Hot Hatch,Hot Hatch
-Track Toys,Track Toys
+Track Toys,Track & Race
+UTV's,Buggies
 UTVs,Buggies
 Unlimited Buggies,Buggies
-Unlimited Offroad,Offroad
-Vans and Utility,Offroad
+Unlimited Offroad,Offroad & Utility
+Utility Heroes,Offroad & Utility
+Vans and Utility,Offroad & Utility

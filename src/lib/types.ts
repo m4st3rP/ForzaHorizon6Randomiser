@@ -28,6 +28,14 @@ export interface OptionData {
     Value: string;
 }
 
+export interface DisplayOption {
+    value: string;
+    details?: string;
+    omitted?: boolean;
+}
+
+export type CategoryOptions = Record<string, DisplayOption[]>;
+
 export interface CategoryDefinition {
     id: string;
     label: string;
@@ -38,7 +46,7 @@ export interface CategoryDefinition {
 export interface CategoryResult {
     categoryId: string;
     label: string;
-    results: string[];
+    results: DisplayOption[];
     group: 'Car' | 'Track' | 'Horizon Play' | 'PR Stunts';
 }
 

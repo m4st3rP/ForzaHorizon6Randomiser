@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+	getStoredLanguage, normalizeLanguage, setStoredLanguage, t, translateDataValue
+} from './index';
+
+describe('localisation foundation', () => {
+	it('translates stable UI keys and falls back to English or the key', () => {
+		expect(t('ui.settings', 'de')).toBe('Einstellungen');
+		expect(t('ui.settings', 'en')).toBe('Settings');
+		expect(t('ui.notYetTranslated', 'de')).toBe('ui.notYetTranslated');
+	});
+
+	it('keeps bundled data identifiers intact while localizing their display', () => {
+		const stableSelection = 'Spring';
+		expect(translateDataValue('season', stableSelection, 'de')).toBe('Frühling');
+		expect(stableSelection).toBe('Spring');
+		expect(translateDataValue('unknown', 'Custom value', 'de')).toBe('Custom value');
+		expect(translateDataValue('season', 'Spring', 'en')).toBe('Spring');
+	});
+
+	it('covers bundled standalone option values and car taxonomy in German', () => {
+		const localizedOptions: Array<[string, string, string]> = [
+			['car_type', 'Classic Rally', 'Klassische Rallye'],
+			['car_type', 'Hot Hatch', 'Kompaktsportler'],
+			['broader_car_categories', 'Sports Cars', 'Sportwagen'],
+			['horizon_special', 'Total AWD', 'Allradantrieb komplett'],
+			['horizon_special', 'Reasonably Prices Cars', 'Erschwingliche Autos'],
+			['season', 'Autumn', 'Herbst'],
+			['weather', 'Heavy Precipitation', 'Starker Niederschlag'],
+			['time_of_day', 'Sunrise', 'Sonnenaufgang'],
+			['stock_tuned', 'Engine Swapped', 'Motor getauscht'],
+			['rarity', 'Barn Find', 'Scheunenfund'],
+			['camera', 'Far Chase', 'Verfolgerkamera (weit)'],
+			['drivetrain', 'Front-Wheel Drive', 'Frontantrieb'],
+			['car_class', 'S2', 'S2'],
+			['tracktype', 'Cross-Country', 'Querfeldein'],
+			['track_subtype', 'Circuit', 'Rundkurs'],
+			['race_type', 'Drag', 'Beschleunigungsrennen'],
+			['race_subtype', 'Sprint', 'Sprint'],
+			['pr_stunt_type', 'Speed Trap', 'Blitzer'],
+			['horizon_play_type', 'Hide & Seek', 'Verstecken'],
+			['horizon_track_type', 'Dirt', 'Schotter'],
+			['horizon_class', 'Random', 'Zufällig'],
+			['horizon_drivetrain', 'Random', 'Zufällig'],
+			['horizon_collisions', 'Off', 'Aus'],
+			['countries', 'Germany', 'Deutschland'],
+			['collection', 'Autoshow, Wheelspin', 'Autoshow, Superlos'],
+			['car_value', 'Cheap', 'Günstig']
+		];
+
+		for (const [dataset, sourceValue, expected] of localizedOptions) {
+			expect(translateDataValue(dataset, sourceValue, 'de')).toBe(expected);
+		}
+	});
+
+	it('leaves proper names and unrecognized option values unchanged', () => {
+		expect(translateDataValue('race_name', 'The Goliath', 'de')).toBe('The Goliath');
+		expect(translateDataValue('pr_stunt_name', 'Mt. Fuji View', 'de')).toBe('Mt. Fuji View');
+		expect(translateDataValue('car_type', 'Future category', 'de')).toBe('Future category');
+	});
+
+	it('corrects the Horizon Special spelling in display without changing its stable value', () => {
+		const stableValue = 'Reasonably Prices Cars';
+		expect(translateDataValue('horizon_special', stableValue, 'en')).toBe('Reasonably Priced Cars');
+		expect(translateDataValue('horizon_special', stableValue, 'de')).toBe('Erschwingliche Autos');
+		expect(stableValue).toBe('Reasonably Prices Cars');
+	});
+
+	it('normalizes and persists language independently of application selections', () => {
+		const values = new Map<string, string>();
+		const storage = {
+			getItem: (key: string) => values.get(key) ?? null,
+			setItem: (key: string, value: string) => { values.set(key, value); }
+		};
+		expect(setStoredLanguage('de', storage)).toBe('de');
+		expect(getStoredLanguage(storage)).toBe('de');
+		expect(normalizeLanguage('fr')).toBe('en');
+		expect(setStoredLanguage('fr' as 'de', storage)).toBe('en');
+		expect(getStoredLanguage(storage)).toBe('en');
+	});
+
+	it('falls back gracefully when storage reads or writes throw', () => {
+		const failingRead = { getItem: () => { throw new Error('storage blocked'); } };
+		const failingWrite = { setItem: () => { throw new Error('storage blocked'); } };
+
+		expect(getStoredLanguage(failingRead)).toBe('en');
+		expect(setStoredLanguage('de', failingWrite)).toBe('de');
+	});
+
+	it('falls back when access to the browser localStorage property throws', () => {
+		const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+		Object.defineProperty(globalThis, 'localStorage', {
+			configurable: true,
+			get: () => { throw new Error('storage unavailable'); }
+		});
+
+		try {
+			expect(getStoredLanguage()).toBe('en');
+			expect(setStoredLanguage('de')).toBe('de');
+		} finally {
+			if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+			else delete (globalThis as { localStorage?: Storage }).localStorage;
+		}
+	});
+});

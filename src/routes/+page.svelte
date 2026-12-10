@@ -2,11 +2,27 @@
     import { onMount } from 'svelte';
     import { base } from '$app/paths';
     import { loadCsv } from '$lib/utils/csv';
-    import { settingsStore } from '$lib/stores/randomizer';
-    import { mulberry32, seedToNumber, generateSeed } from '$lib/utils/selector';
+    import { generateSeed } from '$lib/utils/selector';
     import { CATEGORIES } from '$lib/utils/categories';
+    import CategoryControls from '$lib/components/CategoryControls.svelte';
+    import ResultCard from '$lib/components/ResultCard.svelte';
+    import { collectAcquisitionSources, deriveOptions, filterCars, parseDisplayOption } from '$lib/utils/options';
+    import { adaptAppData } from '$lib/domain/adapter';
+    import { roll as rollDomain } from '$lib/domain/engine';
+    import { writable, get } from 'svelte/store';
+    import { createSettingsSession, trySaveVersionedSettings, type SettingsSession, type SettingsSource } from '$lib/settings/persistence';
+    import { DEFAULT_ROLL_SETTINGS, type CustomCategory, type RollSettings, type VersionedSettings } from '$lib/settings/settings';
+    import { replaceSettingsUrl } from '$lib/settings/url';
+    import CustomCategories from '$lib/components/settings/CustomCategories.svelte';
+    import SettingsTransfer from '$lib/components/settings/SettingsTransfer.svelte';
+    import { getStoredLanguage, setStoredLanguage, SUPPORTED_LANGUAGES, t, translateDataValue, normalizeLanguage, type Language } from '$lib/i18n';
     import type { Car, Race, PrStunt, CategoryResult, CarType, OptionData } from '$lib/types';
 
+    const settingsStore = writable<RollSettings>({
+        activeCategories: [], outputCount: 1, disabledAcquiredVia: [], lockedResults: {},
+        ...DEFAULT_ROLL_SETTINGS
+    });
+    let language: Language = $state('en');
     let cars: Car[] = $state([]);
     let races: Race[] = $state([]);
     let prStunts: PrStunt[] = $state([]);
@@ -16,19 +32,26 @@
     let error: string | null = $state(null);
 
     let unlockedResults: CategoryResult[] = $state([]);
+    let resultPositions: Record<string, number[]> = $state({});
     let results = $derived.by(() => {
         const activeCatIds = $settingsStore.activeCategories || [];
         return unlockedResults.map(r => {
-            if ($settingsStore.lockedResults[r.categoryId] && activeCatIds.includes(r.categoryId)) {
+            if ($settingsStore.lockedResults[r.categoryId] && !$settingsStore.locks?.[r.categoryId] && activeCatIds.includes(r.categoryId)) {
                 return {
                     ...r,
-                    results: $settingsStore.lockedResults[r.categoryId]
+                    results: $settingsStore.lockedResults[r.categoryId].map(parseDisplayOption)
                 };
             }
             return r;
         }).filter(r => activeCatIds.includes(r.categoryId));
     });
     let currentSeed: string = $state('');
+    let customCategoryDefinitions: CustomCategory[] = $state([]);
+    let sessionSource: SettingsSource = $state('default');
+    let settingsReady = false;
+    let preserveStoredSettings = $state(false);
+    let rollStatus: string = $state('');
+    let settingsError: string = $state('');
 
     // Extracted dynamic options
     let allAcquiredViaMethods: string[] = $state([]);
@@ -37,71 +60,63 @@
     let baseOptions: Record<string, string[]> = $state({});
 
     // Filtered cars based on Collection logic
-    let filteredCars = $derived(cars.filter(c => {
-        if (!c['Collection']) return true;
-        const methods = c['Collection'].split(',').map(s => s.trim()).filter(Boolean);
-        if (methods.length === 0) return true;
-        return methods.some(m => !($settingsStore.disabledAcquiredVia || []).includes(m));
-    }));
+    let filteredCars = $derived(filterCars(cars, $settingsStore.disabledAcquiredVia || []));
 
     // Dynamic options extracted from data
-    let dynamicOptions = $derived.by(() => {
-        const opts = { ...baseOptions };
-        if (!filteredCars.length) return opts;
+    let dynamicOptions = $derived(deriveOptions(filteredCars, races, prStunts, carTypes, baseOptions));
 
-        opts['manufacturer'] = [...new Set(filteredCars.map(c => c.Make).filter(Boolean))].sort();
-        
-        const allYears = filteredCars.map(c => {
-            const match = String(c['Car Name']).match(/^(\d{4})/);
-            return match ? parseInt(match[1]) : null;
-        }).filter(Boolean) as number[];
+    function currentSettingsDocument(seed = currentSeed, settings = get(settingsStore)): VersionedSettings {
+        return {
+            version: 1,
+            settings,
+            ...(seed ? { seed } : {}),
+            language,
+            customCategoryDefinitions
+        };
+    }
 
-        opts['year'] = [...new Set(allYears.map(y => String(y)))].sort();
+    function persistLocalSettings(settings = get(settingsStore)) {
+        if (!settingsReady || sessionSource === 'url' || preserveStoredSettings) return;
+        try {
+            const saved = trySaveVersionedSettings(localStorage, currentSettingsDocument(currentSeed, settings));
+            settingsError = saved.ok ? '' : saved.errors.join('; ');
+        } catch {
+            settingsError = tr('ui.storageUnavailable');
+        }
+    }
 
-        opts['decades'] = [...new Set(allYears.map(y => `${Math.floor(y / 10) * 10}s`))].sort();
-
-        opts['countries'] = [...new Set(filteredCars.map(c => c.Country).filter(Boolean))].sort();
-
-        opts['specific_car'] = filteredCars.map(c => {
-            const acquired = c['Collection'] ? c['Collection'].trim() : '';
-            const addons = c['Add-Ons'] ? c['Add-Ons'].trim() : '';
-            let info = '';
-            if (acquired && addons) info = `Collection: ${acquired} | Add-Ons: ${addons}`;
-            else if (acquired) info = `Collection: ${acquired}`;
-            else if (addons) info = `Add-Ons: ${addons}`;
-
-            return info ? `${c['Car Name']}||${info}` : c['Car Name'];
-        });
-
-        opts['track'] = races.map(r => r.Name);
-        opts['tracktype'] = [...new Set(races.map(r => r.Type).filter(Boolean))].sort();
-        opts['track_subtype'] = [...new Set(races.map(r => r.Subtype).filter(Boolean))].sort();
-
-        opts['pr_stunt_name'] = prStunts.map(s => `${s.Name}||${s.Type}`);
-        opts['pr_stunt_type'] = [...new Set(prStunts.map(s => s.Type).filter(Boolean))].sort();
-
-        opts['car_type'] = [...new Set(cars.map(c => c['Car Type']).filter(Boolean))].sort();
-
-        const broaderCategoriesMap = new Map<string, Set<string>>();
-        cars.forEach(c => {
-            const mapping = carTypes.find(ct => ct.Car_Type === c['Car Type']);
-            if (mapping) {
-                if (!broaderCategoriesMap.has(mapping.Category)) {
-                    broaderCategoriesMap.set(mapping.Category, new Set());
-                }
-                broaderCategoriesMap.get(mapping.Category)!.add(mapping.Car_Type);
-            }
-        });
-
-        opts['broader_car_categories'] = Array.from(broaderCategoriesMap.keys()).sort().map(cat => {
-            const subTypes = Array.from(broaderCategoriesMap.get(cat)!).sort().join(', ');
-            return `${cat}||${subTypes}`;
-        });
-
-        return opts;
+    settingsStore.subscribe(settings => {
+        if (!settingsReady) return;
+        if (currentSeed && !loading && !error) {
+            roll(currentSeed, settings);
+        } else {
+            persistLocalSettings(settings);
+            syncCurrentSettingsUrl(settings);
+        }
     });
 
     onMount(async () => {
+        const incomingUrl = new URL(window.location.href);
+        const hasSharedConfig = incomingUrl.searchParams.has('settings');
+        const hasLegacySeed = incomingUrl.searchParams.has('seed');
+        let initial: SettingsSession = { value: null, source: 'default', errors: [] };
+        try {
+            initial = get(createSettingsSession({ url: hasSharedConfig ? window.location.href : undefined }));
+        } catch {
+            initial.errors = [tr('ui.storageUnavailable')];
+        }
+        sessionSource = hasSharedConfig || hasLegacySeed ? 'url' : initial.source;
+        preserveStoredSettings = initial.errors.length > 0;
+        settingsError = initial.errors.join('; ');
+        const saved = initial.value;
+        if (saved) {
+            settingsStore.set(saved.settings);
+            customCategoryDefinitions = saved.customCategoryDefinitions ?? [];
+            language = normalizeLanguage(saved.language);
+        } else {
+            language = getStoredLanguage();
+        }
+        settingsReady = true;
         try {
             // First load the main datasets
             const [loadedCars, loadedRaces, loadedPrStunts, loadedCarTypes] = await Promise.all([
@@ -128,18 +143,10 @@
                 baseOptions[catId] = data.map(row => row.Value).filter(Boolean);
             }));
 
-            // Extract all possible Collection methods
-            const methodsSet = new Set<string>();
-            cars.forEach(c => {
-                if (c['Collection']) {
-                    const methods = c['Collection'].split(',').map(s => s.trim()).filter(Boolean);
-                    methods.forEach(m => methodsSet.add(m));
-                }
-            });
-            allAcquiredViaMethods = Array.from(methodsSet).sort();
+            allAcquiredViaMethods = collectAcquisitionSources(cars);
 
             // Initialize store if empty
-            if (!$settingsStore.activeCategories || $settingsStore.activeCategories.length === 0) {
+            if (!saved && (!$settingsStore.activeCategories || $settingsStore.activeCategories.length === 0)) {
                 // Enable some typical defaults
                 $settingsStore.activeCategories = ['car_class', 'car_type', 'tracktype', 'season', 'time_of_day', 'weather'];
             }
@@ -154,8 +161,10 @@
             loading = false;
 
             // Check URL for seed
-            const urlParams = new URLSearchParams(window.location.search);
-            const seedParam = urlParams.get('seed');
+            // Read the original navigation URL: settings initialization can sync
+            // the current URL before data loading completes.
+            const seedParam = (hasSharedConfig ? saved?.seed : undefined) ??
+                incomingUrl.searchParams.get('seed') ?? saved?.seed ?? undefined;
             if (seedParam) {
                 currentSeed = seedParam;
                 roll(currentSeed);
@@ -164,70 +173,110 @@
             }
         } catch (err) {
             console.error('Data load error:', err);
-            error = "Failed to load data: " + (err instanceof Error ? err.message : String(err));
+            error = `${tr('ui.failedLoad')}: ` + (err instanceof Error ? err.message : String(err));
             loading = false;
         }
     });
 
-    function getOptionsForCategory(categoryId: string): string[] {
-        return dynamicOptions[categoryId] || [];
+    function changeLanguage(event: Event) {
+        const selected = normalizeLanguage((event.currentTarget as HTMLSelectElement).value);
+        language = sessionSource === 'url' ? selected : setStoredLanguage(selected);
+        persistLocalSettings();
+        syncCurrentSettingsUrl();
     }
 
-    function roll(seed?: string) {
+    function tr(key: string) { return t(key, language); }
+
+    function roll(seed?: string, settings: RollSettings = get(settingsStore)) {
         if (!seed) {
             seed = generateSeed();
-            
-            // Update URL without reloading
-            const url = new URL(window.location.href);
-            url.searchParams.set('seed', seed);
-            window.history.pushState({}, '', url.toString());
         }
         
         currentSeed = seed;
-        const prng = mulberry32(seedToNumber(seed));
-
-        const outputCount = $settingsStore.outputCount || 1;
-        
-        const newResults: CategoryResult[] = [];
-
-        // Iterate over CATEGORIES to maintain their original group order
-        for (const def of CATEGORIES) {
-            const catId = def.id;
-            // Always roll for all categories so we have values if they are unlocked later
-            const opts = getOptionsForCategory(catId);
-            if (opts.length === 0) continue;
-
-            const selectedValues: string[] = [];
-            
-            if (opts.length > 0) {
-                for (let i = 0; i < outputCount; i++) {
-                    // Roll index from the full list of options to allow duplicates
-                    const index = Math.floor(prng() * opts.length);
-                    selectedValues.push(opts[index]);
-                }
-            }
-
-            newResults.push({
-                categoryId: catId,
-                label: def.label,
-                results: selectedValues,
-                group: def.group
-            });
+        const allDefinitions = [
+            ...CATEGORIES,
+            ...customCategoryDefinitions.map(category => ({
+                id: category.id, label: category.label, type: 'dynamic' as const, group: 'Car' as const
+            }))
+        ];
+        const rollOptions = deriveOptions(
+            filterCars(cars, settings.disabledAcquiredVia || []),
+            races, prStunts, carTypes, baseOptions
+        );
+        const minLaps = settings.minLaps || 1;
+        const maxLaps = settings.maxLaps || 99;
+        const rangedBaseOptions = {
+            ...baseOptions,
+            laps: (baseOptions.laps ?? []).filter(value => {
+                const laps = Number(value);
+                return Number.isFinite(laps) && laps >= minLaps && laps <= maxLaps;
+            })
+        };
+        const legacyLocks = Object.fromEntries(Object.entries(settings.lockedResults)
+            .filter(([id]) => !settings.locks?.[id])
+            .map(([id, values]) => [id, values.map(value => parseDisplayOption(value).value)]));
+        const adapted = adaptAppData({
+            cars, races, prStunts, carTypes,
+            baseOptions: rangedBaseOptions,
+            activeCategories: settings.activeCategories,
+            count: settings.outputCount || 1,
+            seed,
+            disabledAcquiredVia: settings.disabledAcquiredVia,
+            lockedResults: legacyLocks,
+            customCategories: customCategoryDefinitions.map(({ id, values }) => ({ id, values })),
+            unique: settings.uniqueCombinations
+        });
+        if (settings.locks) {
+            adapted.request.locks = { ...adapted.request.locks, ...settings.locks };
         }
+        const rolled = rollDomain(adapted.request);
+        rollStatus = rolled.shortfall
+            ? `${tr('ui.shortfall')}: ${rolled.shortfall} / ${rolled.requested}. ` +
+                `${rolled.availableCombinations === null ? '' : `${tr('ui.availableCombinations')}: ${rolled.availableCombinations}. `}` +
+                `${tr('ui.rollLimit')}: ${tr(`ui.reason.${rolled.reason ?? 'unknown'}`)}`
+            : '';
+        if (adapted.warnings.length) rollStatus = [rollStatus, ...adapted.warnings].filter(Boolean).join(' ');
+        resultPositions = {};
+        unlockedResults = allDefinitions.filter(category => settings.activeCategories.includes(category.id))
+            .map(category => {
+                const byPosition = new Map(rolled.results.map((row, index) =>
+                    [rolled.resultPositions[index], row] as const));
+                const values: CategoryResult['results'] = Array.from({ length: rolled.requested }, (_, position) => {
+                    const row = byPosition.get(position);
+                    const value = row?.[category.id];
+                    if (value === undefined) return { value: '', omitted: true };
+                    const option = rollOptions[category.id]?.find(item => item.value === value);
+                    return { value, ...(option?.details ? { details: option.details } : {}) };
+                });
+                resultPositions[category.id] = values.map((_, position) => position);
+                return { categoryId: category.id, label: category.label, group: category.group, results: values };
+            }).filter(category => category.results.length > 0);
 
-        unlockedResults = newResults;
+        persistLocalSettings(settings);
+        try {
+            const currentUrl = new URL(window.location.href);
+            currentUrl.searchParams.delete('seed');
+            replaceSettingsUrl(currentSettingsDocument(seed, settings), currentUrl.toString(), url => {
+                window.history.replaceState({}, '', url);
+            });
+        } catch (reason) {
+            rollStatus = [rollStatus, reason instanceof Error ? reason.message : String(reason)].filter(Boolean).join(' ');
+        }
     }
 
     function toggleCategory(catId: string) {
         settingsStore.update(s => {
             const arr = s.activeCategories || [];
             const lockedResults = { ...s.lockedResults };
+            const locks = { ...s.locks };
             if (arr.includes(catId)) {
                 delete lockedResults[catId];
+                delete locks[catId];
                 return {
                     ...s,
                     activeCategories: arr.filter(v => v !== catId),
-                    lockedResults
+                    lockedResults,
+                    locks
                 };
             } else {
                 return { ...s, activeCategories: [...arr, catId] };
@@ -235,39 +284,191 @@
         });
     }
 
+    function toggleCustomCategory(categoryId: string) {
+        settingsStore.update(settings => {
+            const active = settings.activeCategories.includes(categoryId);
+            const locks = { ...settings.locks };
+            const lockedResults = { ...settings.lockedResults };
+            if (active) {
+                delete locks[categoryId];
+                delete lockedResults[categoryId];
+            }
+            return {
+                ...settings,
+                activeCategories: active
+                    ? settings.activeCategories.filter(id => id !== categoryId)
+                    : [...settings.activeCategories, categoryId],
+                locks,
+                lockedResults
+            };
+        });
+    }
+
+    function isLocked(categoryId: string): boolean {
+        return !!$settingsStore.lockedResults[categoryId] || !!$settingsStore.locks?.[categoryId];
+    }
+
+    function updateCustomCategories(definitions: CustomCategory[]) {
+        const builtIn = new Set(CATEGORIES.map(category => category.id));
+        const ids = definitions.map(category => category.id);
+        if (ids.some(id => builtIn.has(id) || !id.trim()) || new Set(ids).size !== ids.length) {
+            settingsError = tr('ui.customCategoryConflict');
+            return;
+        }
+        if (definitions.some(category => !category.label.trim() ||
+            category.values.some(value => !value.trim()) ||
+            new Set(category.values.map(value => value.trim())).size !== category.values.length)) {
+            settingsError = tr('ui.customDuplicateValues');
+            return;
+        }
+        const nextDefinitions = definitions.map(category => ({
+            ...category, label: category.label.trim(), values: category.values.map(value => value.trim())
+        }));
+        const nextIds = new Set(nextDefinitions.map(category => category.id));
+        const valuesChanged = new Set(nextDefinitions.filter(category => {
+            const previous = customCategoryDefinitions.find(current => current.id === category.id);
+            return previous && JSON.stringify(previous.values) !== JSON.stringify(category.values);
+        }).map(category => category.id));
+        settingsReady = false;
+        settingsStore.update(settings => ({
+            ...settings,
+            activeCategories: settings.activeCategories.filter(id => !customCategoryDefinitions.some(category => category.id === id) || nextIds.has(id)),
+            lockedResults: Object.fromEntries(Object.entries(settings.lockedResults).filter(([id]) =>
+                (!customCategoryDefinitions.some(category => category.id === id) || nextIds.has(id)) && !valuesChanged.has(id))),
+            locks: Object.fromEntries(Object.entries(settings.locks ?? {}).filter(([id]) =>
+                (!customCategoryDefinitions.some(category => category.id === id) || nextIds.has(id)) && !valuesChanged.has(id)))
+        }));
+        customCategoryDefinitions = nextDefinitions;
+        settingsReady = true;
+        if (currentSeed && !loading && !error) {
+            roll(currentSeed);
+        }
+        persistLocalSettings();
+        syncCurrentSettingsUrl();
+    }
+
+    function applyImportedSettings(document: VersionedSettings) {
+        settingsReady = false;
+        settingsStore.set(document.settings);
+        customCategoryDefinitions = document.customCategoryDefinitions ?? [];
+        language = normalizeLanguage(document.language);
+        sessionSource = 'local';
+        settingsReady = true;
+        roll(document.seed ?? generateSeed());
+    }
+
+    function handleShareUrl(url: string) {
+        window.history.replaceState({}, '', url);
+    }
+
+    function updateUrlForCurrentSettings(settings = get(settingsStore)): string {
+        const currentUrl = new URL(window.location.href);
+        currentUrl.searchParams.delete('seed');
+        return replaceSettingsUrl(currentSettingsDocument(currentSeed, settings), currentUrl.toString(), url => {
+            window.history.replaceState({}, '', url);
+        });
+    }
+
+    function syncCurrentSettingsUrl(settings = get(settingsStore)) {
+        if (!settingsReady || !currentSeed) return;
+        try {
+            updateUrlForCurrentSettings(settings);
+        } catch (reason) {
+            settingsError = reason instanceof Error ? reason.message : String(reason);
+        }
+    }
+
+    async function copyCurrentShareLink(button: HTMLButtonElement) {
+        try {
+            updateUrlForCurrentSettings();
+            await navigator.clipboard.writeText(window.location.href);
+            const originalText = button.innerHTML;
+            button.innerHTML = `<span class="text-green-400">${tr('ui.copied')}</span>`;
+            setTimeout(() => button.innerHTML = originalText, 2000);
+        } catch (reason) {
+            rollStatus = reason instanceof Error ? reason.message : String(reason);
+        }
+    }
+
+    function saveSharedSettingsLocally() {
+        sessionSource = 'local';
+        preserveStoredSettings = false;
+        persistLocalSettings();
+    }
+
+    function updateLapBound(field: 'minLaps' | 'maxLaps', event: Event) {
+        const value = Number((event.currentTarget as HTMLInputElement).value);
+        if (!Number.isInteger(value) || value < 1 || value > 99) return;
+        const settings = get(settingsStore);
+        const next = { ...settings, [field]: value };
+        if (next.minLaps > next.maxLaps) return;
+        settingsStore.set(next);
+    }
+
     function toggleLock(catId: string) {
         settingsStore.update(s => {
             const lockedResults = { ...s.lockedResults };
-            if (lockedResults[catId]) {
+            const locks = { ...s.locks };
+            if (lockedResults[catId] || locks[catId]) {
                 delete lockedResults[catId];
+                delete locks[catId];
             } else {
                 const result = results.find(r => r.categoryId === catId);
                 if (result) {
-                    lockedResults[catId] = [...result.results];
+                    lockedResults[catId] = result.results.map(option => option.omitted ? '' : option.details ? `${option.value}||${option.details}` : option.value);
+                    locks[catId] = Object.fromEntries(result.results.flatMap((option, index) =>
+                        option.omitted ? [] : [[resultPositions[catId]?.[index] ?? index, option.value]]));
                 }
             }
-            return { ...s, lockedResults };
+            return { ...s, lockedResults, locks };
         });
     }
 
     function lockAll() {
         settingsStore.update(s => {
             const lockedResults = { ...s.lockedResults };
+            const locks = { ...s.locks };
             results.forEach(r => {
-                lockedResults[r.categoryId] = [...r.results];
+                if (r.results.every(option => option.omitted)) return;
+                lockedResults[r.categoryId] = r.results.map(option => option.omitted ? '' : option.details ? `${option.value}||${option.details}` : option.value);
+                locks[r.categoryId] = Object.fromEntries(r.results.flatMap((option, index) =>
+                    option.omitted ? [] : [[resultPositions[r.categoryId]?.[index] ?? index, option.value]]));
             });
-            return { ...s, lockedResults };
+            return { ...s, lockedResults, locks };
         });
     }
 
     function unlockAll() {
-        settingsStore.update(s => ({ ...s, lockedResults: {} }));
+        settingsStore.update(s => ({ ...s, lockedResults: {}, locks: {} }));
     }
 
     function changeOutputCount(e: Event) {
         const val = parseInt((e.target as HTMLInputElement).value);
         if (val > 0 && val <= 12) {
-            settingsStore.update(s => ({ ...s, outputCount: val }));
+            settingsStore.update(s => {
+                const lockedResults = Object.fromEntries(
+                    Object.entries(s.lockedResults).flatMap(([category, values]) => {
+                        const retained = values.slice(0, val).filter(value =>
+                            typeof value === 'string' && value.trim().length > 0
+                        );
+                        return retained.length ? [[category, retained]] : [];
+                    })
+                );
+                const locks = Object.fromEntries(
+                    Object.entries(s.locks ?? {}).flatMap(([category, positions]) => {
+                        const retained = Object.fromEntries(
+                            Object.entries(positions).filter(([position, value]) =>
+                                /^(0|[1-9]\d*)$/.test(position) &&
+                                Number(position) < val &&
+                                typeof value === 'string' &&
+                                value.trim().length > 0
+                            )
+                        );
+                        return Object.keys(retained).length ? [[category, retained]] : [];
+                    })
+                );
+                return { ...s, outputCount: val, lockedResults, locks };
+            });
         }
     }
 
@@ -285,13 +486,18 @@
     function applyPreset(categoryIds: string[]) {
         settingsStore.update(s => {
             const lockedResults = { ...s.lockedResults };
+            const locks = { ...s.locks };
             Object.keys(lockedResults).forEach(id => {
                 if (!categoryIds.includes(id)) delete lockedResults[id];
+            });
+            Object.keys(locks).forEach(id => {
+                if (!categoryIds.includes(id)) delete locks[id];
             });
             return {
                 ...s,
                 activeCategories: categoryIds,
-                lockedResults
+                lockedResults,
+                locks
             };
         });
     }
@@ -302,13 +508,21 @@
     <div class="max-w-7xl mx-auto space-y-8">
         
         <header class="text-center space-y-4 pt-4">
-            <h1 class="text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-linear-to-r from-red-400 via-red-500 to-red-600">
-                Forza Horizon 6 Randomiser
-            </h1>
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-linear-to-r from-red-400 via-red-500 to-red-600">{tr('ui.title')}</h1>
+                <label class="flex items-center gap-2 text-sm text-neutral-300">
+                    <span>{tr('ui.language')}</span>
+                    <select aria-label={tr('ui.language')} value={language} onchange={changeLanguage} class="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-white">
+                        {#each SUPPORTED_LANGUAGES as supportedLanguage}
+                            <option value={supportedLanguage}>{tr(supportedLanguage === 'en' ? 'ui.english' : 'ui.german')}</option>
+                        {/each}
+                    </select>
+                </label>
+            </div>
         </header>
 
         {#if loading}
-            <div class="text-center text-xl text-neutral-500 py-12">Loading data...</div>
+            <div class="text-center text-xl text-neutral-500 py-12">{tr('ui.loading')}</div>
         {:else if error}
             <div class="bg-red-500/10 border border-red-500/50 text-red-500 p-4 rounded-lg">{error}</div>
         {:else}
@@ -317,12 +531,12 @@
                 <!-- Settings Panel -->
                 <div class="lg:col-span-4 space-y-6 bg-neutral-900 p-6 rounded-3xl border border-neutral-800 shadow-xl">
                     <div class="flex items-center justify-between border-b border-neutral-800 pb-4 mb-4">
-                        <h2 class="text-xl font-bold text-neutral-200">Configuration</h2>
+                        <h2 class="text-xl font-bold text-neutral-200">{tr('ui.configuration')}</h2>
                     </div>
                     
                     <div class="space-y-4">
                         <div class="flex items-center justify-between bg-neutral-950 p-4 rounded-xl border border-neutral-800">
-                            <label for="output-count" class="font-medium text-neutral-300">Outputs per category</label>
+                            <label for="output-count" class="font-medium text-neutral-300">{tr('ui.outputs')}</label>
                             <input 
                                 id="output-count" 
                                 type="number" 
@@ -333,166 +547,165 @@
                                 class="bg-neutral-800 text-white w-16 px-2 py-1 rounded border border-neutral-700 text-center focus:outline-none focus:border-red-500 transition-colors"
                             />
                         </div>
+                        <div class="grid grid-cols-2 gap-3 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
+                            <label class="flex flex-col gap-1 text-sm text-neutral-300">
+                                {tr('ui.minLaps')}
+                                <input type="number" min="1" max="99" value={$settingsStore.minLaps}
+                                    onchange={(event) => updateLapBound('minLaps', event)}
+                                    class="bg-neutral-800 text-white px-2 py-1 rounded border border-neutral-700" />
+                            </label>
+                            <label class="flex flex-col gap-1 text-sm text-neutral-300">
+                                {tr('ui.maxLaps')}
+                                <input type="number" min="1" max="99" value={$settingsStore.maxLaps}
+                                    onchange={(event) => updateLapBound('maxLaps', event)}
+                                    class="bg-neutral-800 text-white px-2 py-1 rounded border border-neutral-700" />
+                            </label>
+                            <label class="col-span-2 flex items-center gap-2 text-sm text-neutral-300">
+                                <input type="checkbox" checked={$settingsStore.uniqueCombinations}
+                                    onchange={(event) => settingsStore.update(settings => ({
+                                        ...settings, uniqueCombinations: (event.currentTarget as HTMLInputElement).checked
+                                    }))} />
+                                {tr('ui.uniqueCombinations')}
+                            </label>
+                        </div>
 
                         <div>
                             <div class="flex items-center justify-between mb-3 border-b border-neutral-800 pb-2">
-                                <h3 class="font-semibold text-neutral-400 text-sm uppercase tracking-wider mb-0">Active Categories</h3>
+                                <h3 class="font-semibold text-neutral-400 text-sm uppercase tracking-wider mb-0">{tr('ui.activeCategories')}</h3>
                             </div>
 
-                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2 mt-4">Presets</h4>
+                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2 mt-4">{tr('ui.presets')}</h4>
                             <div class="flex flex-wrap gap-2">
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
-                                    onclick={() => applyPreset(CATEGORIES.map(c => c.id))}
-                                    title="Select all categories"
+                                    onclick={() => applyPreset([...CATEGORIES.map(c => c.id), ...customCategoryDefinitions.map(c => c.id)])}
+                                    title={tr('ui.titleSelectAll')}
                                 >
-                                    All
+                                    {tr('ui.all')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset([])}
-                                    title="Select no categories"
+                                    title={tr('ui.titleSelectNone')}
                                 >
-                                    None
+                                    {tr('ui.none')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(['car_class', 'car_type', 'tracktype', 'season', 'time_of_day', 'weather'])}
-                                    title="Standard balanced selection"
+                                    title={tr('ui.titleDefault')}
                                 >
-                                    Default
+                                    {tr('ui.default')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(['track', 'tracktype', 'laps', 'car_class', 'car_type'])}
-                                    title="Focused on the track experience"
+                                    title={tr('ui.titleRacing')}
                                 >
-                                    Racing
+                                    {tr('ui.racing')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(['specific_car', 'countries', 'decades', 'season', 'time_of_day', 'weather'])}
-                                    title="Focused on car variety and atmosphere"
+                                    title={tr('ui.titleCruising')}
                                 >
-                                    Cruising
+                                    {tr('ui.cruising')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(['car_class', 'stock_tuned', 'year', 'camera', 'laps', 'time_of_day', 'weather'])}
-                                    title="Focused on realistic details"
+                                    title={tr('ui.titleAuthentic')}
                                 >
-                                    Authentic
+                                    {tr('ui.authentic')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(CATEGORIES.filter(c => c.group === 'Car').map(c => c.id))}
-                                    title="Only Car categories"
+                                    title={tr('ui.titleCars')}
                                 >
-                                    Cars
+                                    {tr('ui.cars')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(CATEGORIES.filter(c => c.group === 'Track').map(c => c.id))}
-                                    title="Only Track categories"
+                                    title={tr('ui.titleTracks')}
                                 >
-                                    Tracks
+                                    {tr('ui.tracks')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(CATEGORIES.filter(c => c.group === 'Horizon Play').map(c => c.id))}
-                                    title="Only Horizon Play categories"
+                                    title={tr('ui.titlePlay')}
                                 >
-                                    Play
+                                    {tr('ui.play')}
                                 </button>
                                 <button
                                     class="text-xs px-3 py-1.5 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                     onclick={() => applyPreset(['car_class', 'car_type', 'pr_stunt_name'])}
-                                    title="PR Stunts focused"
+                                    title={tr('ui.titleStunts')}
                                 >
-                                    Stunts
+                                    {tr('ui.stunts')}
                                 </button>
                             </div>
 
-                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2 mt-4">Car Choices</h4>
-                            <div class="flex flex-wrap gap-2">
-                                {#each CATEGORIES.filter(c => c.group === 'Car') as cat}
-                                    {@const isActive = $settingsStore.activeCategories.includes(cat.id)}
-                                    <button 
-                                        class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 border {isActive ? 'bg-red-500/20 border-red-500/50 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600 hover:text-neutral-300'}"
-                                        onclick={() => toggleCategory(cat.id)}
-                                    >
-                                        {cat.label}
-                                    </button>
-                                {/each}
-                            </div>
+                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2 mt-4">{tr('ui.carChoices')}</h4>
+                            <CategoryControls categories={CATEGORIES.filter(c => c.group === 'Car')} activeCategories={$settingsStore.activeCategories} ontoggle={toggleCategory} language={language} />
 
                             <div class="w-full h-px bg-neutral-800 my-4"></div>
 
-                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2">Track Choices</h4>
-                            <div class="flex flex-wrap gap-2">
-                                {#each CATEGORIES.filter(c => c.group === 'Track') as cat}
-                                    {@const isActive = $settingsStore.activeCategories.includes(cat.id)}
-                                    <button
-                                        class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 border {isActive ? 'bg-red-500/20 border-red-500/50 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600 hover:text-neutral-300'}"
-                                        onclick={() => toggleCategory(cat.id)}
-                                    >
-                                        {cat.label}
-                                    </button>
-                                {/each}
-                            </div>
+                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2">{tr('ui.trackChoices')}</h4>
+                            <CategoryControls categories={CATEGORIES.filter(c => c.group === 'Track')} activeCategories={$settingsStore.activeCategories} ontoggle={toggleCategory} language={language} />
 
                             <div class="w-full h-px bg-neutral-800 my-4"></div>
 
-                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2">Horizon Play Choices</h4>
-                            <div class="flex flex-wrap gap-2">
-                                {#each CATEGORIES.filter(c => c.group === 'Horizon Play') as cat}
-                                    {@const isActive = $settingsStore.activeCategories.includes(cat.id)}
-                                    <button
-                                        class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 border {isActive ? 'bg-red-500/20 border-red-500/50 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600 hover:text-neutral-300'}"
-                                        onclick={() => toggleCategory(cat.id)}
-                                    >
-                                        {cat.label}
-                                    </button>
-                                {/each}
-                            </div>
+                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2">{tr('ui.horizonChoices')}</h4>
+                            <CategoryControls categories={CATEGORIES.filter(c => c.group === 'Horizon Play')} activeCategories={$settingsStore.activeCategories} ontoggle={toggleCategory} language={language} />
 
                             <div class="w-full h-px bg-neutral-800 my-4"></div>
 
-                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2">PR Stunts Choices</h4>
-                            <div class="flex flex-wrap gap-2">
-                                {#each CATEGORIES.filter(c => c.group === 'PR Stunts') as cat}
-                                    {@const isActive = $settingsStore.activeCategories.includes(cat.id)}
-                                    <button
-                                        class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 border {isActive ? 'bg-red-500/20 border-red-500/50 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500 hover:border-neutral-600 hover:text-neutral-300'}"
-                                        onclick={() => toggleCategory(cat.id)}
-                                    >
-                                        {cat.label}
-                                    </button>
-                                {/each}
-                            </div>
+                            <h4 class="font-semibold text-neutral-400 text-xs uppercase tracking-wider mb-2">{tr('ui.stuntChoices')}</h4>
+                            <CategoryControls categories={CATEGORIES.filter(c => c.group === 'PR Stunts')} activeCategories={$settingsStore.activeCategories} ontoggle={toggleCategory} language={language} />
+
+                            <div class="w-full h-px bg-neutral-800 my-4"></div>
+                            <CustomCategories
+                                categories={customCategoryDefinitions}
+                                onchange={updateCustomCategories}
+                                language={language}
+                            />
+                            {#if customCategoryDefinitions.length > 0}
+                                <div class="flex flex-wrap gap-2 mt-3" aria-label={tr('ui.customActive')}>
+                                    {#each customCategoryDefinitions as category}
+                                        {@const active = $settingsStore.activeCategories.includes(category.id)}
+                                        <button type="button" aria-pressed={active} onclick={() => toggleCustomCategory(category.id)}
+                                            class="px-3 py-1.5 rounded-lg text-sm border {active ? 'bg-red-500/20 border-red-500/50 text-red-400' : 'bg-neutral-950 border-neutral-800 text-neutral-500'}">
+                                            {category.label}
+                                        </button>
+                                    {/each}
+                                </div>
+                            {/if}
 
                             {#if allAcquiredViaMethods.length > 0}
                                 <div class="w-full h-px bg-neutral-800 my-4"></div>
                                 <div class="flex items-center justify-between mb-3">
-                                    <h3 class="font-semibold text-neutral-400 text-sm uppercase tracking-wider mb-0">Allow Cars By Source</h3>
+                                    <h3 class="font-semibold text-neutral-400 text-sm uppercase tracking-wider mb-0">{tr('ui.allowSources')}</h3>
                                     <div class="flex gap-2">
                                         <button 
                                             class="text-xs px-2 py-1 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                             onclick={() => { settingsStore.update(s => ({ ...s, disabledAcquiredVia: [] })); }}
-                                            title="Enable all sources"
+                                            title={tr('ui.enableSources')}
                                         >
-                                            All
+                                            {tr('ui.all')}
                                         </button>
                                         <button 
                                             class="text-xs px-2 py-1 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
                                             onclick={() => { settingsStore.update(s => ({ ...s, disabledAcquiredVia: [...allAcquiredViaMethods] })); }}
-                                            title="Disable all sources"
+                                            title={tr('ui.disableSources')}
                                         >
-                                            None
+                                            {tr('ui.none')}
                                         </button>
                                     </div>
                                 </div>
-                                <div class="flex flex-col gap-2 max-h-50 overflow-y-auto pr-2 custom-scrollbar">
+                                <div role="group" aria-label={tr('ui.allowSources')} class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-2 custom-scrollbar">
                                     {#each allAcquiredViaMethods as method}
                                         {@const isDisabled = ($settingsStore.disabledAcquiredVia || []).includes(method)}
                                         <label class="flex items-center gap-3 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {isDisabled ? 'bg-neutral-950 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
@@ -500,18 +713,24 @@
                                                 type="checkbox" 
                                                 class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-900"
                                                 checked={!isDisabled}
+                                                aria-label={translateDataValue('collection', method, language)}
                                                 onchange={() => toggleAcquiredVia(method)}
                                             />
-                                            <span class="text-sm font-medium">{method}</span>
+                                            <span class="text-sm font-medium break-words">{translateDataValue('collection', method, language)}</span>
                                         </label>
                                     {/each}
                                 </div>
                                 <div class="text-xs text-neutral-500 mt-2">
-                                    <p>Pool currently includes {filteredCars.length} / {cars.length} cars.</p>
+                                    <p>{tr('ui.poolIncludes')} {filteredCars.length} / {cars.length} {tr('ui.cars')}.</p>
                                 </div>
                             {/if}
                         </div>
                     </div>
+                    <SettingsTransfer value={currentSettingsDocument()} onapply={applyImportedSettings} onshare={handleShareUrl} language={language} />
+                    {#if sessionSource === 'url' || preserveStoredSettings}
+                        <button type="button" class="text-sm underline text-neutral-300" onclick={saveSharedSettingsLocally}>{tr('ui.saveLocally')}</button>
+                    {/if}
+                    {#if settingsError}<p role="alert" class="text-sm text-amber-300">{settingsError}</p>{/if}
                 </div>
 
                 <!-- Main Display -->
@@ -522,27 +741,30 @@
                             class="w-full md:w-auto md:flex-1 px-12 py-5 bg-linear-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-bold rounded-2xl shadow-lg transition-transform active:scale-95 text-2xl"
                             onclick={() => roll()}
                         >
-                            Roll
+                            {tr('ui.roll')}
                         </button>
                         <div class="flex flex-wrap gap-2 w-full md:w-auto md:min-w-fit">
                             <button
                                 class="flex-1 md:flex-none px-4 py-3 md:py-5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold rounded-2xl border border-neutral-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
                                 onclick={lockAll}
-                                title="Lock all current results"
+                                title={tr('ui.lockAllTitle')}
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                <span>Lock All</span>
+                                <span>{tr('ui.lockAll')}</span>
                             </button>
                             <button
                                 class="flex-1 md:flex-none px-4 py-3 md:py-5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold rounded-2xl border border-neutral-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
                                 onclick={unlockAll}
-                                title="Unlock all results"
+                                title={tr('ui.unlockAllTitle')}
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-                                <span>Unlock All</span>
+                                <span>{tr('ui.unlockAll')}</span>
                             </button>
                         </div>
                     </div>
+                    {#if rollStatus}
+                        <p role="status" class="rounded-xl border border-amber-700/50 bg-amber-900/20 p-3 text-amber-200">{rollStatus}</p>
+                    {/if}
 
                     {#if results.length > 0}
                         {@const carResults = results.filter(r => r.group === 'Car')}
@@ -553,184 +775,41 @@
                             <div class="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-red-400 via-red-500 to-red-600"></div>
                             
                             <div class="flex justify-between items-center mb-8 border-b border-neutral-800 pb-4">
-                                <h3 class="text-2xl font-bold text-white">Your Event</h3>
+                                <h3 class="text-2xl font-bold text-white">{tr('ui.yourEvent')}</h3>
                                 <div class="text-neutral-500 text-sm flex items-center gap-3">
-                                    <span>Seed: <code class="bg-neutral-950 px-2 py-1 rounded text-neutral-300 font-mono">{currentSeed}</code></span>
+                                    <span>{tr('ui.seed')}: <code class="bg-neutral-950 px-2 py-1 rounded text-neutral-300 font-mono">{currentSeed}</code></span>
                                     <button 
                                         class="text-red-400 hover:text-red-300 transition-colors p-2 bg-red-500/10 rounded-lg"
-                                        title="Copy Link"
-                                        onclick={(e) => {
-                                            navigator.clipboard.writeText(window.location.href);
-                                            const btn = e.currentTarget;
-                                            const originalText = btn.innerHTML;
-                                            btn.innerHTML = '<span class="text-green-400">Copied!</span>';
-                                            setTimeout(() => btn.innerHTML = originalText, 2000);
-                                        }}
+                                        title={tr('ui.copyLink')}
+                                        onclick={(event) => copyCurrentShareLink(event.currentTarget as HTMLButtonElement)}
                                     >
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                                     </button>
                                 </div>
                             </div>
 
-                            {#if carResults.length > 0}
-                                <h4 class="text-lg font-bold text-neutral-300 mb-4 mt-2">Car</h4>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {#each carResults as catResult}
-                                        {@const isLocked = !!$settingsStore.lockedResults[catResult.categoryId]}
-                                        <div class="bg-neutral-950 p-5 rounded-2xl border {isLocked ? 'border-red-500/50' : 'border-neutral-800'} flex flex-col justify-center relative group">
-                                            <button
-                                                class="absolute top-3 right-3 p-1.5 rounded-lg transition-colors {isLocked ? 'text-red-500 bg-red-500/10' : 'text-neutral-600 hover:text-neutral-400 bg-neutral-900 opacity-0 group-hover:opacity-100'}"
-                                                onclick={() => toggleLock(catResult.categoryId)}
-                                                title={isLocked ? "Unlock Category" : "Lock Category"}
-                                            >
-                                                {#if isLocked}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                {:else}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-                                                {/if}
-                                            </button>
-                                            <div class="text-xs font-bold {isLocked ? 'text-red-500/70' : 'text-neutral-500'} uppercase tracking-wider mb-2">{catResult.label}</div>
-                                            <div class={catResult.results.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1" : "space-y-1"}>
-                                                {#each catResult.results as res}
-                                                    <div class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words">
-                                                        {#if res && res.includes('||')}
-                                                            {@const parts = res.split('||')}
-                                                            {parts[0]}
-                                                            <span class="block text-sm md:text-base font-normal text-neutral-400 mt-1">{parts[1]}</span>
-                                                        {:else}
-                                                            {res || '---'}
-                                                        {/if}
-                                                    </div>
-                                                {/each}
-                                            </div>
-                                        </div>
-                                    {/each}
-                                </div>
-                            {/if}
-                            
-                            {#if trackResults.length > 0 && carResults.length > 0}
-                                <div class="w-full h-px bg-neutral-800 my-8"></div>
-                            {/if}
-                            
-                            {#if trackResults.length > 0}
-                                <h4 class="text-lg font-bold text-neutral-300 mb-4">Track</h4>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {#each trackResults as catResult}
-                                        {@const isLocked = !!$settingsStore.lockedResults[catResult.categoryId]}
-                                        <div class="bg-neutral-950 p-5 rounded-2xl border {isLocked ? 'border-red-500/50' : 'border-neutral-800'} flex flex-col justify-center relative group">
-                                            <button
-                                                class="absolute top-3 right-3 p-1.5 rounded-lg transition-colors {isLocked ? 'text-red-500 bg-red-500/10' : 'text-neutral-600 hover:text-neutral-400 bg-neutral-900 opacity-0 group-hover:opacity-100'}"
-                                                onclick={() => toggleLock(catResult.categoryId)}
-                                                title={isLocked ? "Unlock Category" : "Lock Category"}
-                                            >
-                                                {#if isLocked}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                {:else}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-                                                {/if}
-                                            </button>
-                                            <div class="text-xs font-bold {isLocked ? 'text-red-500/70' : 'text-neutral-500'} uppercase tracking-wider mb-2">{catResult.label}</div>
-                                            <div class={catResult.results.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1" : "space-y-1"}>
-                                                {#each catResult.results as res}
-                                                    <div class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words">
-                                                        {#if res && res.includes('||')}
-                                                            {@const parts = res.split('||')}
-                                                            {parts[0]}
-                                                            <span class="block text-sm md:text-base font-normal text-neutral-400 mt-1">{parts[1]}</span>
-                                                        {:else}
-                                                            {res || '---'}
-                                                        {/if}
-                                                    </div>
-                                                {/each}
-                                            </div>
-                                        </div>
-                                    {/each}
-                                </div>
-                            {/if}
-
-                            {#if horizonResults.length > 0 && (carResults.length > 0 || trackResults.length > 0)}
-                                <div class="w-full h-px bg-neutral-800 my-8"></div>
-                            {/if}
-
-                            {#if horizonResults.length > 0}
-                                <h4 class="text-lg font-bold text-neutral-300 mb-4">Horizon Play</h4>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {#each horizonResults as catResult}
-                                        {@const isLocked = !!$settingsStore.lockedResults[catResult.categoryId]}
-                                        <div class="bg-neutral-950 p-5 rounded-2xl border {isLocked ? 'border-red-500/50' : 'border-neutral-800'} flex flex-col justify-center relative group">
-                                            <button
-                                                class="absolute top-3 right-3 p-1.5 rounded-lg transition-colors {isLocked ? 'text-red-500 bg-red-500/10' : 'text-neutral-600 hover:text-neutral-400 bg-neutral-900 opacity-0 group-hover:opacity-100'}"
-                                                onclick={() => toggleLock(catResult.categoryId)}
-                                                title={isLocked ? "Unlock Category" : "Lock Category"}
-                                            >
-                                                {#if isLocked}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                {:else}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-                                                {/if}
-                                            </button>
-                                            <div class="text-xs font-bold {isLocked ? 'text-red-500/70' : 'text-neutral-500'} uppercase tracking-wider mb-2">{catResult.label}</div>
-                                            <div class={catResult.results.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1" : "space-y-1"}>
-                                                {#each catResult.results as res}
-                                                    <div class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words">
-                                                        {#if res && res.includes('||')}
-                                                            {@const parts = res.split('||')}
-                                                            {parts[0]}
-                                                            <span class="block text-sm md:text-base font-normal text-neutral-400 mt-1">{parts[1]}</span>
-                                                        {:else}
-                                                            {res || '---'}
-                                                        {/if}
-                                                    </div>
-                                                {/each}
-                                            </div>
-                                        </div>
-                                    {/each}
-                                </div>
-                            {/if}
-
-                            {#if prStuntResults.length > 0 && (carResults.length > 0 || trackResults.length > 0 || horizonResults.length > 0)}
-                                <div class="w-full h-px bg-neutral-800 my-8"></div>
-                            {/if}
-
-                            {#if prStuntResults.length > 0}
-                                <h4 class="text-lg font-bold text-neutral-300 mb-4">PR Stunts</h4>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    {#each prStuntResults as catResult}
-                                        {@const isLocked = !!$settingsStore.lockedResults[catResult.categoryId]}
-                                        <div class="bg-neutral-950 p-5 rounded-2xl border {isLocked ? 'border-red-500/50' : 'border-neutral-800'} flex flex-col justify-center relative group">
-                                            <button
-                                                class="absolute top-3 right-3 p-1.5 rounded-lg transition-colors {isLocked ? 'text-red-500 bg-red-500/10' : 'text-neutral-600 hover:text-neutral-400 bg-neutral-900 opacity-0 group-hover:opacity-100'}"
-                                                onclick={() => toggleLock(catResult.categoryId)}
-                                                title={isLocked ? "Unlock Category" : "Lock Category"}
-                                            >
-                                                {#if isLocked}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                                {:else}
-                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>
-                                                {/if}
-                                            </button>
-                                            <div class="text-xs font-bold {isLocked ? 'text-red-500/70' : 'text-neutral-500'} uppercase tracking-wider mb-2">{catResult.label}</div>
-                                            <div class={catResult.results.length > 1 ? "grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1" : "space-y-1"}>
-                                                {#each catResult.results as res}
-                                                    <div class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words">
-                                                        {#if res && res.includes('||')}
-                                                            {@const parts = res.split('||')}
-                                                            {parts[0]}
-                                                            <span class="block text-sm md:text-base font-normal text-neutral-400 mt-1">{parts[1]}</span>
-                                                        {:else}
-                                                            {res || '---'}
-                                                        {/if}
-                                                    </div>
-                                                {/each}
-                                            </div>
-                                        </div>
-                                    {/each}
-                                </div>
-                            {/if}
+                            {#each [
+                                { group: 'Car', items: carResults },
+                                { group: 'Track', items: trackResults },
+                                { group: 'Horizon Play', items: horizonResults },
+                                { group: 'PR Stunts', items: prStuntResults }
+                            ] as section, index}
+                                {#if section.items.length > 0}
+                                    {#if index > 0 && results.some(result => ['Car', 'Track', 'Horizon Play', 'PR Stunts'].indexOf(result.group) < index && result.group !== section.group)}
+                                        <div class="w-full h-px bg-neutral-800 my-8"></div>
+                                    {/if}
+                                    <h4 class="text-lg font-bold text-neutral-300 mb-4 {index === 0 ? 'mt-2' : ''}">{tr(`group.${section.group === 'Car' ? 'car' : section.group === 'Track' ? 'track' : section.group === 'Horizon Play' ? 'horizon_play' : 'pr_stunts'}`)}</h4>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        {#each section.items as catResult}
+                                            <ResultCard result={catResult} locked={isLocked(catResult.categoryId)} ontogglelock={toggleLock} language={language} />
+                                        {/each}
+                                    </div>
+                                {/if}
+                            {/each}
                         </div>
                     {:else if currentSeed === ''}
                         <div class="grow flex items-center justify-center bg-neutral-900/50 p-12 rounded-3xl border border-neutral-800 border-dashed">
-                            <p class="text-neutral-500 text-xl font-medium tracking-wide">Select your categories and hit Roll to begin</p>
+                            <p class="text-neutral-500 text-xl font-medium tracking-wide">{tr('ui.selectAndRoll')}</p>
                         </div>
                     {/if}
                 </div>
@@ -739,13 +818,13 @@
 
         <footer class="text-center pt-12 pb-4 text-neutral-500 text-sm space-y-2">
             <div>
-                Car data sourced from the <a href="https://forza.net/fh6cars" target="_blank" rel="noopener noreferrer" class="text-red-400 hover:text-red-300 transition-colors">Official Forza FH6 Car List</a>.
+                {tr('ui.carSource')} <a href="https://forza.net/fh6cars" target="_blank" rel="noopener noreferrer" class="text-red-400 hover:text-red-300 transition-colors">{tr('ui.officialCarList')}</a>.
             </div>
             <div>
-                If the car data is out of date, please <a href="https://github.com/m4st3rp/ForzaHorizon6Randomiser/issues/new" target="_blank" rel="noopener noreferrer" class="text-red-400 hover:text-red-300 transition-colors">create an issue on GitHub</a>.
+                {tr('ui.outOfDate')} <a href="https://github.com/m4st3rp/ForzaHorizon6Randomiser/issues/new" target="_blank" rel="noopener noreferrer" class="text-red-400 hover:text-red-300 transition-colors">{tr('ui.createIssue')}</a>.
             </div>
             <div>
-                Data Date: {dataDate || '2026-06-05'}
+                {tr('ui.dataDate')}: {dataDate || '2026-06-05'}
             </div>
         </footer>
     </div>
