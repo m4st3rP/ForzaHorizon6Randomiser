@@ -66,6 +66,9 @@ Hatch”, “Retro-Hot-Hatch”, “Track Toys”, “Offroad”, “Scheunenfun
 value could be matched reliably; the legacy `Electic Domestics` spelling is
 treated as an alias of `Eclectic Domestics`. Group labels such as the app's
 broader car categories remain project-defined.
+The owner also confirmed `Eclectics` → “Eklektisches Lokales” and
+`Utility Heroes` → “SUV-Heldenfahrzeuge”. The latter shares its German display
+label with `Sports Utility Heroes`; the English identifiers remain distinct.
 
 The images `Forza Horizon 6_2026.12.11-17.34.png` through `17.34_3.png`
 show road races, `17.34_4.png` through `17.34_6.png` show dirt races,

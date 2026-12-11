@@ -48,15 +48,13 @@ group.
 
 ## Car types
 
-| English original | German display |
-|---|---|
-| Eclectics | Außergewöhnliche Autos |
-| Utility Heroes | Nutzfahrzeug-Ikonen |
-
-The other vehicle-type translations were matched against the supplied filter
-screenshots. `Electic Domestics` is a source-data spelling variant treated as
-an alias of `Eclectic Domestics`; `Retro Saloons` and `Retro Super Saloons`
-currently share the visible “Retrolimousinen” label.
+The vehicle-type translations were matched against the supplied filter
+screenshots or confirmed by the owner. `Electic Domestics` is a source-data
+spelling variant treated as an alias of `Eclectic Domestics`; `Retro Saloons`
+and `Retro Super Saloons` currently share the visible “Retrolimousinen” label.
+The owner confirmed `Eclectics` → `Eklektisches Lokales` and `Utility Heroes`
+→ `SUV-Heldenfahrzeuge`; the latter shares a display label with `Sports Utility
+Heroes`, while their English identifiers remain distinct.
 
 ## Broader car categories
 

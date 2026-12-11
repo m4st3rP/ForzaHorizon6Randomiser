@@ -57,6 +57,8 @@ describe('localisation foundation', () => {
 		const examples: Array<[string, string, string]> = [
 			['car_type', 'Classic Racers', 'Klassische Racer'],
 			['car_type', 'Eclectic Domestics', 'Eklektisches Lokales'],
+			['car_type', 'Eclectics', 'Eklektisches Lokales'],
+			['car_type', 'Utility Heroes', 'SUV-Heldenfahrzeuge'],
 			['car_type', 'Retro Hot Hatch', 'Retro-Hot-Hatch'],
 			['car_type', 'Track Toys', 'Track Toys'],
 			['tracktype', ' Dirt', 'Dirt-Rennen'],

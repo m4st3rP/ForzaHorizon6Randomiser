@@ -280,7 +280,7 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		Buggies: 'Buggys', 'Classic Muscle': 'Klassische Muscle-Cars',
 		'Classic Racers': 'Klassische Racer', 'Classic Rally': 'Klassische Rallyeautos',
 		'Classic Sports Cars': 'Klassische Sportwagen', 'Cult Cars': 'Kultautos',
-		'Drift Cars': 'Drift-Autos', Eclectics: 'Außergewöhnliche Autos',
+		'Drift Cars': 'Drift-Autos', Eclectics: 'Eklektisches Lokales',
 		'Eclectic Domestics': 'Eklektisches Lokales',
 		'Electic Domestics': 'Eklektisches Lokales',
 		'Extreme Track Toys': 'Extreme-Track-Toys', 'GT Cars': 'GT-Wagen',
@@ -298,7 +298,7 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Sports Utility Heroes': 'SUV-Heldenfahrzeuge', 'Super GT': 'Super GT',
 		'Super Hot Hatch': 'Super-Hot-Hatch', 'Track Toys': 'Track Toys',
 		UTVs: 'UTVs', 'Unlimited Buggies': 'Unlimited-Buggys',
-		'Unlimited Offroad': 'Unlimited-Offroad', 'Utility Heroes': 'Nutzfahrzeug-Ikonen',
+		'Unlimited Offroad': 'Unlimited-Offroad', 'Utility Heroes': 'SUV-Heldenfahrzeuge',
 		"UTV's": 'UTVs', 'Vans and Utility': 'Vans und SUVs'
 	},
 	broader_car_categories: {
