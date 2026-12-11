@@ -51,4 +51,16 @@ describe('German event result display', () => {
         expect(screen.getByText('Blitzer')).toBeTruthy();
         expect(result.results[0].value).toBe('River Split');
     });
+
+    it('translates each car type in broad-category details without modifying the source', () => {
+        const result: CategoryResult = {
+            categoryId: 'broader_car_categories',
+            label: 'Category',
+            group: 'Car',
+            results: [{ value: 'Track & Race', details: 'Classic Racers, Extreme Track Toys' }]
+        };
+        render(ResultCard, { result, locked: false, ontogglelock: () => {}, language: 'de' });
+        expect(screen.getByText('Klassische Racer, Extreme-Track-Toys')).toBeTruthy();
+        expect(result.results[0].details).toBe('Classic Racers, Extreme Track Toys');
+    });
 });

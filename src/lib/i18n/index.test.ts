@@ -20,8 +20,8 @@ describe('localisation foundation', () => {
 
 	it('covers bundled standalone option values and car taxonomy in German', () => {
 		const localizedOptions: Array<[string, string, string]> = [
-			['car_type', 'Classic Rally', 'Klassische Rallyewagen'],
-			['car_type', 'Hot Hatch', 'Kompaktsportler'],
+			['car_type', 'Classic Rally', 'Klassische Rallyeautos'],
+			['car_type', 'Hot Hatch', 'Hot Hatch'],
 			['broader_car_categories', 'Sports Cars', 'Sportwagen'],
 			['horizon_special', 'Total AWD', 'Alle Allradfahrzeuge'],
 			['horizon_special', 'Reasonably Prices Cars', 'Erschwingliche Autos'],
@@ -39,7 +39,7 @@ describe('localisation foundation', () => {
 			['race_subtype', 'Sprint', 'Sprint'],
 			['pr_stunt_type', 'Speed Trap', 'Blitzer'],
 			['horizon_play_type', 'Hide & Seek', 'Versteckspiel'],
-			['horizon_track_type', 'Dirt', 'Schotterrennen'],
+			['horizon_track_type', 'Dirt', 'Dirt-Rennen'],
 			['horizon_class', 'Random', 'Zufällig'],
 			['horizon_drivetrain', 'Random', 'Zufällig'],
 			['horizon_collisions', 'Off', 'Aus'],
@@ -50,6 +50,29 @@ describe('localisation foundation', () => {
 
 		for (const [dataset, sourceValue, expected] of localizedOptions) {
 			expect(translateDataValue(dataset, sourceValue, 'de')).toBe(expected);
+		}
+	});
+
+	it('uses screenshot-verified car types and race names without changing their source values', () => {
+		const examples: Array<[string, string, string]> = [
+			['car_type', 'Classic Racers', 'Klassische Racer'],
+			['car_type', 'Eclectic Domestics', 'Eklektisches Lokales'],
+			['car_type', 'Retro Hot Hatch', 'Retro-Hot-Hatch'],
+			['car_type', 'Track Toys', 'Track Toys'],
+			['tracktype', ' Dirt', 'Dirt-Rennen'],
+			['drivetrain', 'FWD', 'FWD'],
+			['drivetrain', 'AWD', 'Allrad'],
+			['horizon_drivetrain', 'RWD', 'Heckantrieb'],
+			['track', 'Tokyo Railway Sprint', 'Tokio-Gleissprint'],
+			['track', 'Taiyaki Scramble', 'Taiyaki-Grip-Rennen'],
+			['track', 'Cherry Field Trail', 'Teppich-Phlox-Strecke'],
+			['track', 'Snow Forest Cross-Country Circuit', 'Schneewald-Querfeldeinstrecke'],
+			['track', 'The Titan', 'Der Titan'],
+			['track', 'Rainbow Brdige Descent', 'Rainbow-Bridge-Abfahrt']
+		];
+		for (const [dataset, value, expected] of examples) {
+			expect(translateDataValue(dataset, value, 'de')).toBe(expected);
+			expect(translateDataValue(dataset, value, 'en')).toBe(value);
 		}
 	});
 

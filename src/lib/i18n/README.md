@@ -44,17 +44,49 @@ counterpart establishes the mapping:
 | Treasure Cars; Aftermarket | Schatzautos; Aftermarket | [German Series 6](https://forza.net/de-DE/news/forza-horizon-6-series-6) and [German FH6 overview](https://forza.net/de-DE/news/forza-horizon-6-pre-order-ps5); [English Series 6](https://forza.net/news/forza-horizon-6-series-6) calls the same Citroën a Treasure Car. |
 | Rear-Wheel Drive; Stock | Heckantrieb; Serie | [German Series 5](https://forza.net/de-DE/news/forza-horizon-6-series-5) explicitly uses Heckantrieb and “Serienversion”; “Serie” is an editorial shortening. |
 
-Other German labels, including Dirt and Cross Country, car types and Horizon
-Special themes, rarity, cameras, weather, tuning, and the remaining Horizon
-Play modes, are **editorial translations, not verified in-game terminology**.
-In particular “Ungewöhnliche Alltagsautos”, “Kompaktsportler”, “Rennstreckenautos”
-and “Scheunenfund” need review against the German game. Classic and Retro are
-kept distinct. Proper names and class identifiers stay unchanged. Seasonal is
+Other German labels not supported by the screenshots below or the cited web
+sources, including Horizon Special themes, cameras, weather, tuning, and the
+remaining Horizon Play modes, are **editorial translations, not verified
+in-game terminology**. Seasonal is
 rendered “Saisonbelohnung” as an editorial description, not a guarantee of
 current availability. The German locale URL of the official
 [FH6 car list](https://forza.net/de-DE/fh6cars) currently serves English data;
 it does not establish localized category names. FH5 sources examined previously
 were English only, so no FH5 German terms are asserted here.
+
+## In-game screenshot evidence
+
+The user supplied German in-game screenshots on 11 December 2026 in the local
+`pictures/` folder. That folder is user-provided and is not required by the app.
+The images `Forza Horizon 6_2026.12.11-17.33.png` through
+`17.33_4.png` show the vehicle-type, drivetrain and rarity filters. Their
+visible labels include “Klassische Racer”, “Eklektisches Lokales”, “Hot
+Hatch”, “Retro-Hot-Hatch”, “Track Toys”, “Offroad”, “Scheunenfund” and
+“Schatzauto”. Vehicle-type translations were updated where the English source
+value could be matched reliably; the legacy `Electic Domestics` spelling is
+treated as an alias of `Eclectic Domestics`. Group labels such as the app's
+broader car categories remain project-defined.
+
+The images `Forza Horizon 6_2026.12.11-17.34.png` through `17.34_3.png`
+show road races, `17.34_4.png` through `17.34_6.png` show dirt races,
+`17.35.png` through `17.35_2.png` show cross-country races, and
+`17.35_3.png` through `17.35_5.png` show Touge and street races. These
+screenshots support the race-name mappings in `dataTranslations.track`,
+including “Tokio-Gleissprint”, “Taiyaki-Grip-Rennen”, “Der Titan” and
+“Daikoku-Verfolgung”, as well as “Dirt-Rennen” and “Querfeldeinrennen”.
+Some English source names contain typos, such as `Rainbow Brdige Descent`;
+the screenshot-correct German name is display-only, so existing identifiers
+remain unchanged. The following entries have truncated screenshot labels; their
+full forms are **inferred**, not fully visible, from the English event and
+other names in the same screenshots: `Horizon Festival Drag Strip`,
+`Irokawa Space Center Drag Strip`, `Kawazu Nanadaru Scramble`,
+`Snow Forest Cross-Country Circuit`, `Tateyama Alpines Cross-Country` and
+`Legend Island Cross-Country Cirucit`. Any name that cannot be matched with
+reasonable confidence remains untranslated. The owner confirmed that
+`Cherry Field Trail` corresponds to the visible “Teppich-Phlox-Strecke”.
+The screenshots do not show PR-stunt names.
+
+## Event names from official web copy
 
 The [English FH6 starting guide](https://forza.net/news/forza-horizon-6-first-drive)
 and its [official German Steam announcement](https://steamcommunity.com/app/2483190/announcements/?l=german)

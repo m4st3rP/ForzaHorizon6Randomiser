@@ -8,6 +8,11 @@
         language: Language;
     } = $props();
     function translateDetails(details: string): string {
+        if (result.categoryId === 'broader_car_categories') {
+            return details.split(',').map(type =>
+                translateDataValue('car_type', type.trim(), language)
+            ).join(', ');
+        }
         const displayDetails = result.categoryId === 'pr_stunt_name'
             ? translateDataValue('pr_stunt_type', details, language)
             : details;

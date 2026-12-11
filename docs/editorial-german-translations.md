@@ -7,11 +7,14 @@ original spelling variants. Changing a display translation does not change that
 underlying value.
 
 The scope excludes the application's own buttons and messages, proper names and
-values displayed unchanged. It also excludes terms supported by the official
-German Forza web sources listed in
+values displayed unchanged. It also excludes terms supported by the German
+in-game screenshots supplied on 11 December 2026 or the official German Forza
+web sources listed in
 [`src/lib/i18n/README.md`](../src/lib/i18n/README.md); those sources are not
 proof of exact in-game menu wording. Some entries below may also be correct
 official terms, but that has not been established by the documented research.
+Screenshot labels that were **truncated and inferred** are listed separately
+below for review.
 
 ## Game-related category labels
 
@@ -29,8 +32,6 @@ group.
 | Decade | Jahrzehnt |
 | Year | Jahr |
 | Value | Wert |
-| Drivetrain | Antrieb |
-| Rarity | Seltenheit |
 | Camera | Kamera |
 | Car | Auto |
 | Track | Strecke |
@@ -49,49 +50,13 @@ group.
 
 | English original | German display |
 |---|---|
-| Buggies | Buggys |
-| Classic Muscle | Klassische Muscle-Cars |
-| Classic Racers | Klassische Rennwagen |
-| Classic Rally | Klassische Rallyewagen |
-| Classic Sports Cars | Klassische Sportwagen |
-| Cult Cars | Kultautos |
-| Drift Cars | Driftwagen |
 | Eclectics | Außergewöhnliche Autos |
-| Eclectic Domestics | Ungewöhnliche Alltagsautos |
-| Electic Domestics | Ungewöhnliche Alltagsautos |
-| Extreme Track Toys | Extreme Rennstreckenautos |
-| GT Cars | GT-Wagen |
-| Hot Hatch | Kompaktsportler |
-| Modern Muscle | Moderne Muscle-Cars |
-| Modern Rally | Moderne Rallyewagen |
-| Modern Sports Cars | Moderne Sportwagen |
-| Modern Super Saloons | Moderne Supersportlimousinen |
-| Modern Supercars | Moderne Supersportwagen |
-| Offroad | Geländewagen |
-| Pickups & 4x4's | Pick-ups und Geländewagen |
-| Rally Monsters | Rallye-Monster |
-| Rare Classics | Seltene Klassiker |
-| Retro Hot Hatch | Retro-Kompaktsportler |
-| Retro Muscle | Retro-Muscle-Cars |
-| Retro Racers | Retro-Rennwagen |
-| Retro Rally | Retro-Rallyewagen |
-| Retro Sports Cars | Retro-Sportwagen |
-| Retro Saloons | Retro-Limousinen |
-| Retro Super Saloons | Retro-Sportlimousinen |
-| Retro Supercars | Retro-Supersportwagen |
-| Rods and Customs | Hot Rods und Umbauten |
-| Sports Utility Heroes | Geländewagen-Ikonen |
-| Super GT | Super-GT-Wagen |
-| Super Hot Hatch | Super-Kompaktsportler |
-| Track Toys | Rennstreckenautos |
-| UTV's | UTVs |
-| Unlimited Buggies | Unlimited-Buggys |
-| Unlimited Offroad | Unlimited-Geländewagen |
 | Utility Heroes | Nutzfahrzeug-Ikonen |
-| Vans and Utility | Transporter und Nutzfahrzeuge |
 
-`UTVs` is also present as an input alias and is displayed unchanged. Some
-entries in this table are aliases or do not currently occur in the car list.
+The other vehicle-type translations were matched against the supplied filter
+screenshots. `Electic Domestics` is a source-data spelling variant treated as
+an alias of `Eclectic Domestics`; `Retro Saloons` and `Retro Super Saloons`
+currently share the visible “Retrolimousinen” label.
 
 ## Broader car categories
 
@@ -153,17 +118,37 @@ editorial translations to review yet.
 
 | English original | German display | Context |
 |---|---|---|
-| Dirt | Schotterrennen | Race / track type |
 | Drag | Beschleunigungsrennen | Race type |
-| Cross Country | Querfeldeinrennen | Race type |
-| Cross-Country | Querfeldeinrennen | Track type |
 | Circuit | Rundkurs | Race / track subtype |
 | Speed | Geschwindigkeit | PR-stunt type |
 | Jump | Sprung | PR-stunt type |
 
-`Road`, `Street` and the named PR stunts are covered by the documented
-official web sources. Their precise standalone in-game labels are still
-unverified.
+The screenshots show the race-group names `Streckenrennen`, `Dirt-Rennen`,
+`Querfeldeinrennen` and `Straßenrennen`; the exact standalone type/subtype
+wording is not shown in every context. The named PR-stunt types are supported
+by the documented official web sources, but their exact in-game labels are not
+shown in the supplied screenshots.
+
+## Inferred race names
+
+These are currently used by the app. The screenshots show only part of each
+German name; the rest was inferred from the matching English event and other
+visible naming patterns. They are **not fully verified** against an untruncated
+in-game label.
+
+| English original | German display |
+|---|---|
+| Horizon Festival Drag Strip | Horizon-Festival-Drag-Strecke |
+| Irokawa Space Center Drag Strip | Irokawa-Space-Center-Drag-Strecke |
+| Kawazu Nanadaru Scramble | Kawazu-Nanadaru-Grip-Rennen |
+| Snow Forest Cross-Country Circuit | Schneewald-Querfeldeinstrecke |
+| Tateyama Alpines Cross-Country | Tateyama-Bergstrecken-Querfeldein |
+| Legend Island Cross-Country Cirucit | Legend-Island-Querfeldeinstrecke |
+
+`Cherry Field Trail` → `Teppich-Phlox-Strecke` is not listed as an unresolved
+inference: the owner confirmed that the two names identify the same event.
+Other race and PR-stunt names without a reliable translation fall back to
+their English source values.
 
 ## Seasons, weather and time of day
 
@@ -192,7 +177,7 @@ unverified.
 | Evening | Abend | Time of day |
 | Night | Nacht | Time of day |
 
-## Tuning, value, rarity and camera
+## Tuning, value and camera
 
 | English original | German display | Context |
 |---|---|---|
@@ -205,18 +190,16 @@ unverified.
 | Cheap | Günstig | Car value |
 | Mid-Range | Mittlerer Preis | Car value |
 | Expensive | Teuer | Car value |
-| Common | Gewöhnlich | Rarity |
-| Rare | Selten | Rarity |
-| Epic | Episch | Rarity |
-| Legendary | Legendär | Rarity |
-| Barn Find | Scheunenfund | Rarity |
-| Treasure Car | Schatzauto | Rarity; singular form not separately verified |
 | Chase | Verfolgerkamera | Camera |
 | Far Chase | Verfolgerkamera (weit) | Camera |
 | Driver | Fahrer | Camera |
 | Dashboard | Armaturenbrett | Camera |
 | Hood | Motorhaube | Camera |
 | Bumper | Stoßstange | Camera |
+
+The supplied rarity-filter screenshot shows `Gewöhnlich`, `Selten`, `Episch`,
+`Legendär`, `Scheunenfund` and `Schatzauto`; these are no longer listed as
+unverified editorial translations.
 
 ## Horizon Play and collection
 
@@ -267,10 +250,8 @@ are not claimed to be official Forza labels.
 | South Africa | Südafrika | Country |
 | All-Wheel Drive | Allradantrieb | Drivetrain |
 | Front-Wheel Drive | Frontantrieb | Drivetrain |
-| AWD | Allradantrieb | Drivetrain abbreviation |
-| FWD | Frontantrieb | Drivetrain abbreviation |
-| RWD | Heckantrieb | Drivetrain abbreviation |
 
-The documented official source supports “Heckantrieb” for Rear-Wheel Drive.
-The other drivetrain labels above are not separately attributed in the source
-inventory.
+The supplied screenshot shows `FWD`, `HECKANTRIEB` and `ALLRAD` under
+“Antriebsart”; the app uses the same terms with normal display casing. The
+full-length drivetrain labels above are not separately attributed in the
+source inventory.
