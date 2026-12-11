@@ -15,6 +15,9 @@
 	let shareUrl = $state('');
 	let pendingImport = $state<VersionedSettings | null>(null);
 
+	const inputClass = 'w-full min-w-0 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 transition-colors focus:outline-none focus:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/50';
+	const buttonClass = 'inline-flex min-h-10 items-center justify-center rounded-lg border border-neutral-600 bg-neutral-800 px-3 py-2 text-sm font-medium text-neutral-100 transition-colors hover:border-red-500/60 hover:bg-neutral-700 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-900 disabled:text-neutral-500';
+
 	function exportJson() {
 		json = exportSettingsJson(value);
 		message = t('ui.exported', language);
@@ -45,18 +48,18 @@
 	}
 </script>
 
-<section aria-label={t('ui.settingsTransfer', language)} class="space-y-2">
-	<p class="text-xs text-neutral-400">{t('ui.shareNotice', language)}</p>
-	<textarea bind:value={json} aria-label={t('ui.settingsJson', language)} rows="8" class="w-full"
+<section aria-label={t('ui.settingsTransfer', language)} class="space-y-3 rounded-xl border border-neutral-800 bg-neutral-950 p-4">
+	<p class="text-xs leading-relaxed text-neutral-400">{t('ui.shareNotice', language)}</p>
+	<textarea bind:value={json} aria-label={t('ui.settingsJson', language)} rows="8" class={`${inputClass} block resize-y font-mono`}
 		oninput={() => { pendingImport = null; }}></textarea>
 	<div class="flex flex-wrap gap-2">
-		<button type="button" onclick={exportJson}>{t('ui.exportJson', language)}</button>
-		<button type="button" onclick={importJson}>{t('ui.importJson', language)}</button>
+		<button type="button" class={buttonClass} onclick={exportJson}>{t('ui.exportJson', language)}</button>
+		<button type="button" class={buttonClass} onclick={importJson}>{t('ui.importJson', language)}</button>
 		{#if pendingImport}
-			<button type="button" onclick={confirmImport}>{t('ui.applyImport', language)}</button>
+			<button type="button" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-red-500 bg-red-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500" onclick={confirmImport}>{t('ui.applyImport', language)}</button>
 		{/if}
-		<button type="button" onclick={createShareUrl}>{t('ui.createShareUrl', language)}</button>
+		<button type="button" class={buttonClass} onclick={createShareUrl}>{t('ui.createShareUrl', language)}</button>
 	</div>
-	{#if shareUrl}<input readonly aria-label="Share URL" value={shareUrl} class="w-full" />{/if}
-	<p role="status">{message}</p>
+	{#if shareUrl}<input readonly aria-label="Share URL" value={shareUrl} class={inputClass} />{/if}
+	<p role="status" class="text-sm text-neutral-300">{message}</p>
 </section>

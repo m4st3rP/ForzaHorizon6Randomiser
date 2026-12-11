@@ -10,6 +10,9 @@
 	let categoryName = $state('');
 	let option = $state('');
 
+	const inputClass = 'w-full min-w-0 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 transition-colors focus:outline-none focus:border-red-500 focus-visible:ring-2 focus-visible:ring-red-500/50';
+	const buttonClass = 'inline-flex min-h-10 items-center justify-center rounded-lg border border-neutral-600 bg-neutral-800 px-3 py-2 text-sm font-medium text-neutral-100 transition-colors hover:border-red-500/60 hover:bg-neutral-700 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-900 disabled:text-neutral-500';
+
 	function addCategory() {
 		const label = categoryName.trim();
 		const slug = label.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -32,44 +35,46 @@
 	}
 </script>
 
-<section aria-labelledby="custom-categories-heading" class="space-y-3">
-	<h3 id="custom-categories-heading" class="font-semibold">{t('ui.customCategories', language)}</h3>
-	<div class="flex gap-2">
+<section aria-labelledby="custom-categories-heading" class="space-y-3 rounded-xl border border-neutral-800 bg-neutral-950 p-4">
+	<h3 id="custom-categories-heading" class="text-sm font-semibold uppercase tracking-wider text-neutral-400">{t('ui.customCategories', language)}</h3>
+	<div class="flex flex-col gap-2 sm:flex-row">
 		<label class="sr-only" for="new-category">{t('ui.categoryName', language)}</label>
-		<input id="new-category" bind:value={categoryName} placeholder={t('ui.categoryName', language)} />
-		<button type="button" onclick={addCategory} disabled={!categoryName.trim()}>{t('ui.addCategory', language)}</button>
+		<input id="new-category" bind:value={categoryName} placeholder={t('ui.categoryName', language)} class={inputClass} />
+		<button type="button" class={`${buttonClass} shrink-0`} onclick={addCategory} disabled={!categoryName.trim()}>{t('ui.addCategory', language)}</button>
 	</div>
 	{#each categories as category (category.id)}
-		<div class="rounded border border-neutral-700 p-3 space-y-2">
-			<div class="flex flex-wrap justify-between gap-2">
-				<label class="flex-1">
+		<div class="space-y-3 rounded-xl border border-neutral-800 bg-neutral-900 p-3">
+			<div class="flex flex-wrap items-center gap-2">
+				<label class="min-w-0 flex-1">
 					<span class="sr-only">{t('ui.categoryName', language)}</span>
 					<input aria-label={`${t('ui.categoryName', language)} ${category.label}`}
+						class={inputClass}
 						value={category.label}
 						onchange={(event) => updateCategory(category.id, { label: (event.currentTarget as HTMLInputElement).value })}
 					/>
 				</label>
-				<button type="button" aria-label={`${t('ui.remove', language)} ${category.label}`} onclick={() => {
+				<button type="button" class={buttonClass} aria-label={`${t('ui.remove', language)} ${category.label}`} onclick={() => {
 					onchange(categories.filter(entry => entry.id !== category.id));
 				}}>{t('ui.remove', language)}</button>
 			</div>
-			<ul>{#each category.values as item, i}
-				<li class="flex gap-2">
+			<ul class="space-y-2">{#each category.values as item, i}
+				<li class="flex items-center gap-2">
 					<input aria-label={`${t('ui.optionFor', language)} ${category.label} ${i + 1}`}
+						class={inputClass}
 						value={item}
 						onchange={(event) => updateCategory(category.id, {
 							values: category.values.map((value, index) => index === i ? (event.currentTarget as HTMLInputElement).value : value)
 						})}
 					/>
-					<button type="button" aria-label={`${t('ui.remove', language)} ${item} ${t('ui.optionFor', language)} ${category.label}`} onclick={() => {
+					<button type="button" class={`${buttonClass} w-10 shrink-0 text-lg`} aria-label={`${t('ui.remove', language)} ${item} ${t('ui.optionFor', language)} ${category.label}`} onclick={() => {
 						updateCategory(category.id, { values: category.values.filter((_, index) => index !== i) });
 					}}>×</button>
 				</li>
 			{/each}</ul>
-			<div class="flex gap-2">
+			<div class="flex flex-col gap-2 sm:flex-row">
 				<label class="sr-only" for={`option-${category.id}`}>{t('ui.optionFor', language)} {category.label}</label>
-				<input id={`option-${category.id}`} bind:value={option} placeholder={t('ui.optionValue', language)} />
-				<button type="button" onclick={() => addOption(category.id)} disabled={!option.trim()}>{t('ui.addOption', language)}</button>
+				<input id={`option-${category.id}`} bind:value={option} placeholder={t('ui.optionValue', language)} class={inputClass} />
+				<button type="button" class={`${buttonClass} shrink-0`} onclick={() => addOption(category.id)} disabled={!option.trim()}>{t('ui.addOption', language)}</button>
 			</div>
 		</div>
 	{/each}

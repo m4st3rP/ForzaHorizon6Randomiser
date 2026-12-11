@@ -43,6 +43,42 @@ test.describe('responsive and accessible interface', () => {
     await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible();
   });
 
+  test('custom category and settings controls are visibly styled and usable on a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const categoryName = page.getByLabel('Category name', { exact: true });
+    const addCategory = page.getByRole('button', { name: 'Add category', exact: true });
+    const exportButton = page.getByRole('button', { name: 'Export JSON' });
+    const json = page.getByLabel('Settings JSON');
+
+    await expect(addCategory).toBeDisabled();
+    await categoryName.fill('Test category');
+    await expect(addCategory).toBeEnabled();
+    for (const control of [categoryName, addCategory, exportButton, json]) {
+      await expect(control).toBeVisible();
+      const style = await control.evaluate(element => {
+        const css = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return {
+          background: css.backgroundColor,
+          border: css.borderTopStyle,
+          radius: parseFloat(css.borderTopLeftRadius),
+          withinViewport: rect.left >= 0 && rect.right <= window.innerWidth
+        };
+      });
+      expect(style.background).not.toBe('rgba(0, 0, 0, 0)');
+      expect(style.border).toBe('solid');
+      expect(style.radius).toBeGreaterThan(0);
+      expect(style.withinViewport).toBe(true);
+    }
+
+    await addCategory.focus();
+    await expect(addCategory).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Category name Test category')).toHaveValue('Test category');
+    await exportButton.click();
+    await expect(json).toHaveValue(/"customCategoryDefinitions"/);
+  });
+
   test('integrates a working SVG favicon', async ({ page, request }) => {
     const favicon = page.locator('link[rel="icon"]');
     await expect(favicon).toHaveAttribute('href', /.+/);
