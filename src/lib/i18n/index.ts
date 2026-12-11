@@ -398,6 +398,9 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Legend Island Circuit': 'Legend-Island-Rundkurs',
 		'The Goliath': 'Der Goliath',
 		'The Colossus': 'Der Colossus',
+		'Edamame Circuit': 'Edamame-Rundkurs',
+		'Edo Circuit': 'Edo-Rundkurs',
+		'Yukimi Circuit': 'Yukimi-Rundkurs',
 		'Taiyaki Scramble': 'Taiyaki-Grip-Rennen',
 		'Sekibe Scramble': 'Sekibe-Grip-Rennen',
 		'Chiheisen Scramble': 'Chiheisen-Grip-Rennen',
@@ -445,11 +448,14 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Sunflower Charge': 'Sonnenblumen-Charge',
 		'Rainbow Brdige Descent': 'Rainbow-Bridge-Abfahrt',
 		'Shimanoyama Charge': 'Shimanoyama-Charge',
+		'Festival Nishi': 'Festivalverfolgung',
 		'Matsumi Climb': 'Matsumi-Anstieg',
 		'Minami Chase': 'Minami-Verfolgung',
 		'River Descent': 'Fluss-Abfahrt',
 		'Cedar Run': 'Zedern-Run',
-		'Tokyo City Docks Charge': 'Hafen-von-Tokio-Charge'
+		'Tokyo City Docks Charge': 'Hafen-von-Tokio-Charge',
+		'Shuto Charge': 'Shuto-Charge',
+		'The Marathon': 'Der Marathon'
 	},
 	tracktype: {
 		Road: 'Streckenrennen', Dirt: 'Dirt-Rennen', Street: 'Straßenrennen',

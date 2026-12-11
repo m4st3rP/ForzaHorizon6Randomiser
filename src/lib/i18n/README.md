@@ -89,6 +89,21 @@ reasonable confidence remains untranslated. The owner confirmed that
 `Cherry Field Trail` corresponds to the visible “Teppich-Phlox-Strecke”.
 The screenshots do not show PR-stunt names.
 
+The same screenshots show the previously missing `Edamame Circuit`,
+`Edo Circuit`, `Yukimi Circuit` and `Shuto Charge`. Their English names are
+corroborated by the official [Horizon Meets](https://forza.net/news/forza-horizon-6-series-6),
+[City Life](https://forza.net/news/forza-horizon-6-series-7), and
+[Horizon Holidays](https://forza.net/news/forza-horizon-6-series-8) articles.
+`The Marathon` is shown greyed out and the Horizon Holidays article says it
+becomes available on 31 December 2026. At the owner's request, it is included
+in the roll pool even before that date.
+
+The screenshot also shows “Festivalverfolgung”. The existing English data
+contains `Festival Nishi`; a [community discussion](https://www.reddit.com/r/ForzaHorizon/comments/1ufhmp5/where_do_i_find_festival_nishi_in_fh6/)
+identifies that event with Festival Chase. The existing identifier is retained
+to avoid breaking saved settings; the German display name is mapped to the
+visible screenshot label rather than adding a second race.
+
 ## Event names from official web copy
 
 The [English FH6 starting guide](https://forza.net/news/forza-horizon-6-first-drive)

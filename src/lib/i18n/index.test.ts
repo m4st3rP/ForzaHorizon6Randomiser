@@ -70,7 +70,8 @@ describe('localisation foundation', () => {
 			['track', 'Cherry Field Trail', 'Teppich-Phlox-Strecke'],
 			['track', 'Snow Forest Cross-Country Circuit', 'Schneewald-Querfeldeinstrecke'],
 			['track', 'The Titan', 'Der Titan'],
-			['track', 'Rainbow Brdige Descent', 'Rainbow-Bridge-Abfahrt']
+			['track', 'Rainbow Brdige Descent', 'Rainbow-Bridge-Abfahrt'],
+			['track', 'Festival Nishi', 'Festivalverfolgung']
 		];
 		for (const [dataset, value, expected] of examples) {
 			expect(translateDataValue(dataset, value, 'de')).toBe(expected);
