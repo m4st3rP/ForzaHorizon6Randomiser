@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { base } from '$app/paths';
+    import logo from '$lib/assets/favicon.svg';
     import { loadCsv } from '$lib/utils/csv';
     import { generateSeed } from '$lib/utils/selector';
     import { CATEGORIES } from '$lib/utils/categories';
@@ -509,7 +510,10 @@
         
         <header class="text-center space-y-4 pt-4">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-linear-to-r from-red-400 via-red-500 to-red-600">{tr('ui.title')}</h1>
+                <div class="flex flex-col items-center gap-2 sm:flex-row sm:gap-4 sm:text-left">
+                    <img src={logo} alt="" width="64" height="64" class="size-14 shrink-0 md:size-16" />
+                    <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-linear-to-r from-red-400 via-red-500 to-red-600">{tr('ui.title')}</h1>
+                </div>
                 <label class="flex items-center gap-2 text-sm text-neutral-300">
                     <span>{tr('ui.language')}</span>
                     <select aria-label={tr('ui.language')} value={language} onchange={changeLanguage} class="bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-white">
