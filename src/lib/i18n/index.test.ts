@@ -23,6 +23,9 @@ describe('localisation foundation', () => {
 			['car_type', 'Classic Rally', 'Klassische Rallyeautos'],
 			['car_type', 'Hot Hatch', 'Hot Hatch'],
 			['broader_car_categories', 'Sports Cars', 'Sportwagen'],
+			['broader_car_categories', 'Track & Race', 'Strecke & Rennen'],
+			['broader_car_categories', 'Classics & Curiosities', 'Klassiker & Kuriositäten'],
+			['broader_car_categories', 'Offroad & Utility', 'Offroad & Nutzfahrzeuge'],
 			['horizon_special', 'Total AWD', 'Alle Allradfahrzeuge'],
 			['horizon_special', 'Reasonably Prices Cars', 'Erschwingliche Autos'],
 			['season', 'Autumn', 'Herbst'],
@@ -33,6 +36,7 @@ describe('localisation foundation', () => {
 			['camera', 'Far Chase', 'Verfolgerkamera (weit)'],
 			['drivetrain', 'Front-Wheel Drive', 'Frontantrieb'],
 			['car_class', 'S2', 'S2'],
+			['car_class', 'R', 'R'],
 			['tracktype', 'Cross-Country', 'Querfeldeinrennen'],
 			['track_subtype', 'Circuit', 'Rundkurs'],
 			['race_type', 'Drag', 'Beschleunigungsrennen'],
@@ -45,7 +49,10 @@ describe('localisation foundation', () => {
 			['horizon_collisions', 'Off', 'Aus'],
 			['countries', 'Germany', 'Deutschland'],
 			['collection', 'Autoshow, Wheelspin', 'Autoshow, Wheelspin'],
-			['car_value', 'Cheap', 'Günstig']
+			['car_value', 'Cheap', 'Günstig'],
+			['track', 'Stadium Cross-Country Circuit', 'Stadion-Querfeldeinstrecke'],
+			['track', 'Legend Island Cross-Country Circuit', 'Legend-Island-Querfeldeinstrecke'],
+			['track', 'Rainbow Bridge Descent', 'Rainbow-Bridge-Abfahrt']
 		];
 
 		for (const [dataset, sourceValue, expected] of localizedOptions) {

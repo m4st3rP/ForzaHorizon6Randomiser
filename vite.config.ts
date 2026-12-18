@@ -23,4 +23,11 @@ function safeWindowFetchPatch(): Plugin {
 	};
 }
 
-export default defineConfig({ plugins: [safeWindowFetchPatch(), tailwindcss(), sveltekit()] });
+export default defineConfig({
+	plugins: [safeWindowFetchPatch(), tailwindcss(), sveltekit()],
+	server: {
+		watch: {
+			ignored: ['**/.svelte-kit/generated/shared/error-template.js']
+		}
+	}
+});

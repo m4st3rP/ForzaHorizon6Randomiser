@@ -2,11 +2,10 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/svelte
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import Page from '../../routes/+page.svelte';
 import { setupFetchMock } from '../../../tests/mocks/fetch';
-import { settingsStore } from '../stores/randomizer';
 import { CATEGORIES } from '../utils/categories';
 import { getStoredLanguage } from '../i18n';
 import { decodeSettingsUrl, encodeSettingsUrl } from '../settings/url';
-import type { VersionedSettings } from '../settings/settings';
+import type { RollSettings, VersionedSettings } from '../settings/settings';
 
 // Mock $app/navigation
 vi.mock('$app/navigation', () => ({
@@ -40,10 +39,22 @@ describe('Main Page Component', () => {
         return document.settings ?? document;
     };
 
+    const seedStoredSettings = (overrides: Partial<RollSettings> = {}) => {
+        const current = savedSettings();
+        localStorage.setItem('randomizer-settings', JSON.stringify({
+            activeCategories: current.activeCategories ?? ['car_class', 'manufacturer'],
+            outputCount: current.outputCount ?? 1,
+            disabledAcquiredVia: current.disabledAcquiredVia ?? [],
+            lockedResults: current.lockedResults ?? {},
+            ...current,
+            ...overrides
+        }));
+    };
+
     beforeEach(() => {
         localStorage.clear();
         window.history.replaceState({}, '', '/');
-        settingsStore.set({
+        seedStoredSettings({
             activeCategories: ['car_class', 'manufacturer'],
             outputCount: 1,
             disabledAcquiredVia: [],
@@ -111,7 +122,7 @@ describe('Main Page Component', () => {
     });
 
     it('regression: shows grid layout for multiple outputs', async () => {
-        settingsStore.update(s => ({ ...s, outputCount: 2 }));
+        seedStoredSettings({ outputCount: 2 });
         const { container } = render(Page);
 
         const rollButton = await screen.findByText(/^Roll$/i, {}, { timeout: 8000 });
@@ -208,10 +219,9 @@ describe('Main Page Component', () => {
     });
 
     it('displays complex results with || separator', async () => {
-        settingsStore.update(s => ({
-            ...s,
+        seedStoredSettings({
             activeCategories: ['specific_car']
-        }));
+        });
 
         render(Page);
         const rollButton = await screen.findByText(/^Roll$/i, {}, { timeout: 8000 });
@@ -222,20 +232,31 @@ describe('Main Page Component', () => {
         }, { timeout: 8000 });
     });
 
-    it('copies link to clipboard', async () => {
-        render(Page);
-        const rollButton = await screen.findByText(/^Roll$/i, {}, { timeout: 8000 });
-        await act(() => fireEvent.click(rollButton));
+    it('copies link to clipboard without corrupting icon on rapid clicks', async () => {
+        vi.useFakeTimers();
+        try {
+            render(Page);
+            await act(async () => { await Promise.resolve(); });
+            const rollButton = await screen.findByText(/^Roll$/i, {}, { timeout: 8000 });
+            await act(() => fireEvent.click(rollButton));
 
-        const copyBtn = await screen.findByTitle('Copy Link');
-        await act(() => fireEvent.click(copyBtn));
+            const copyBtn = await screen.findByTitle('Copy Link');
+            await act(() => fireEvent.click(copyBtn));
+            await act(() => fireEvent.click(copyBtn));
 
-        expect(navigator.clipboard.writeText).toHaveBeenCalled();
-        expect(screen.getByText('Copied!')).toBeTruthy();
+            expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(2);
+            expect(screen.getByText('Copied!')).toBeTruthy();
+
+            await act(() => { vi.advanceTimersByTime(2100); });
+            expect(screen.queryByText('Copied!')).toBeNull();
+            expect(copyBtn.querySelector('svg')).toBeTruthy();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('keeps Touge-omitted category slots aligned and excludes them from locks', async () => {
-        settingsStore.update(s => ({ ...s, activeCategories: ['track', 'car_class'], outputCount: 12 }));
+        seedStoredSettings({ activeCategories: ['track', 'car_class'], outputCount: 12, uniqueCombinations: false });
         const originalFetch = global.fetch;
         global.fetch = vi.fn(async (input: string | URL | Request) => {
             if (input.toString().endsWith('/races.csv')) {
@@ -273,13 +294,13 @@ describe('Main Page Component', () => {
     });
 
     it('keeps an unlock control for a locked category whose values are all omitted', async () => {
-        settingsStore.update(s => ({
-            ...s,
+        seedStoredSettings({
             activeCategories: ['track', 'car_class'],
             outputCount: 2,
+            uniqueCombinations: false,
             lockedResults: { car_class: ['A', 'B'] },
             locks: { car_class: { 0: 'A', 1: 'B' } }
-        }));
+        });
         const originalFetch = global.fetch;
         global.fetch = vi.fn(async (input: string | URL | Request) => {
             if (input.toString().endsWith('/races.csv')) {
@@ -306,13 +327,14 @@ describe('Main Page Component', () => {
         global.fetch = originalFetch;
     });
 
-    it('persists language selection and translates category labels without changing category IDs', async () => {
+    it('persists language selection, updates html lang, and translates category labels without changing category IDs', async () => {
         render(Page);
         await screen.findByText('Configuration');
         const language = await screen.findByRole('combobox', { name: 'Language' });
         await act(() => fireEvent.change(language, { target: { value: 'de' } }));
 
         expect(getStoredLanguage()).toBe('de');
+        expect(document.documentElement.lang).toBe('de');
         const shared = decodeSettingsUrl(window.location.href);
         expect(shared.ok && shared.value.language).toBe('de');
         expect(await screen.findByText('Autoauswahl')).toBeTruthy();
@@ -383,7 +405,7 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: [], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 99, uniqueCombinations: false
+                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
             },
             seed: 'empty-selection',
             language: 'en'
@@ -403,7 +425,7 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: [], outputCount: 1, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 99, uniqueCombinations: false
+                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
             },
             language: 'en'
         };
@@ -424,7 +446,7 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: ['car_class'], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 99, uniqueCombinations: false
+                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: false
             },
             seed: 'lock-share',
             language: 'en'
@@ -461,19 +483,23 @@ describe('Main Page Component', () => {
         expect(localStorage.getItem('randomizer-settings')).toBe(original);
     });
 
-    it('exposes lap range and unique-combination controls', async () => {
+    it('enables unique combinations by default and exposes lap range (1-50) controls', async () => {
         render(Page);
-        const minimum = await screen.findByLabelText('Minimum laps');
-        const maximum = screen.getByLabelText('Maximum laps');
+        const minimum = await screen.findByLabelText('Minimum laps') as HTMLInputElement;
+        const maximum = screen.getByLabelText('Maximum laps') as HTMLInputElement;
+        const uniqueCheckbox = screen.getByRole('checkbox', { name: /No duplicate combinations/ }) as HTMLInputElement;
+        expect(uniqueCheckbox.checked).toBe(true);
+        expect(maximum.max).toBe('50');
+
         await act(() => fireEvent.change(minimum, { target: { value: '3' } }));
         await act(() => fireEvent.change(maximum, { target: { value: '9' } }));
-        await act(() => fireEvent.click(screen.getByRole('checkbox', { name: 'Require unique complete combinations' })));
+        await act(() => fireEvent.click(uniqueCheckbox));
         const saved = JSON.parse(localStorage.getItem('randomizer-settings') || '{}');
-        expect(saved.settings).toMatchObject({ minLaps: 3, maxLaps: 9, uniqueCombinations: true });
+        expect(saved.settings).toMatchObject({ minLaps: 3, maxLaps: 9, uniqueCombinations: false });
     });
 
-    it('includes both lap-range endpoints and rejects an inverted range', async () => {
-        settingsStore.update(s => ({ ...s, activeCategories: ['laps'], minLaps: 2, maxLaps: 4, outputCount: 12 }));
+    it('includes both lap-range endpoints, rejects values above 50 or inverted ranges, and resets invalid input', async () => {
+        seedStoredSettings({ activeCategories: ['laps'], minLaps: 2, maxLaps: 4, outputCount: 12, uniqueCombinations: false });
         const originalFetch = global.fetch;
         global.fetch = vi.fn(async (input: string | URL | Request) => {
             if (input.toString().endsWith('/laps.csv')) {
@@ -491,52 +517,88 @@ describe('Main Page Component', () => {
         expect(lapValues).toContain('2');
         expect(lapValues).toContain('4');
 
-        const minimum = screen.getByLabelText('Minimum laps');
-        const maximum = screen.getByLabelText('Maximum laps');
+        const minimum = screen.getByLabelText('Minimum laps') as HTMLInputElement;
+        const maximum = screen.getByLabelText('Maximum laps') as HTMLInputElement;
         await act(() => fireEvent.change(minimum, { target: { value: '5' } }));
+        expect(minimum.value).toBe('2');
+        await act(() => fireEvent.change(maximum, { target: { value: '51' } }));
+        expect(maximum.value).toBe('4');
         await act(() => fireEvent.change(maximum, { target: { value: '1' } }));
+        expect(maximum.value).toBe('4');
         expect(savedSettings()).toMatchObject({ minLaps: 2, maxLaps: 4 });
         unmount();
         global.fetch = originalFetch;
     });
 
-    it('allows empty custom categories, rejects duplicate options, and clears locks on deletion', async () => {
+    it('allows empty custom categories, keeps option inputs independent, renders real label, rejects duplicates, and clears locks on deletion', async () => {
         render(Page);
         const categoryName = await screen.findByLabelText('Category name');
         await act(() => fireEvent.input(categoryName, { target: { value: 'Temporary List' } }));
         await act(() => fireEvent.click(screen.getByRole('button', { name: 'Add category' })));
+        await act(() => fireEvent.input(categoryName, { target: { value: 'Second List' } }));
+        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Add category' })));
         expect(JSON.parse(localStorage.getItem('randomizer-settings') || '{}').customCategoryDefinitions)
             .toContainEqual({ id: 'custom_temporary_list', label: 'Temporary List', values: [] });
 
-        const optionInput = screen.getByLabelText('Option for Temporary List');
-        await act(() => fireEvent.input(optionInput, { target: { value: 'Same' } }));
-        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Add option' })));
+        const firstOptionInput = screen.getByLabelText('Option for Temporary List') as HTMLInputElement;
+        const secondOptionInput = screen.getByLabelText('Option for Second List') as HTMLInputElement;
+        await act(() => fireEvent.input(firstOptionInput, { target: { value: 'Same' } }));
+        expect(secondOptionInput.value).toBe('');
+        const addOptionButtons = screen.getAllByRole('button', { name: 'Add option' });
+        await act(() => fireEvent.click(addOptionButtons[0]));
         await act(() => fireEvent.input(screen.getByLabelText('Option for Temporary List'), { target: { value: 'Same' } }));
-        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Add option' })));
+        await act(() => fireEvent.click(addOptionButtons[0]));
         expect(await screen.findByText('Custom category values must be unique.')).toBeTruthy();
         expect(JSON.parse(localStorage.getItem('randomizer-settings') || '{}').customCategoryDefinitions[0].values)
             .toEqual(['Same']);
 
         await act(() => fireEvent.click(screen.getByRole('button', { name: 'Temporary List' })));
         await act(() => fireEvent.click(screen.getByText(/^Roll$/i)));
-        const categoryLock = await screen.findByRole('button', { name: /Lock Category category\.custom_temporary_list/ });
+        const categoryLock = await screen.findByRole('button', { name: 'Lock Category Temporary List' });
         await act(() => fireEvent.click(categoryLock));
         expect(savedSettings().lockedResults.custom_temporary_list).toBeDefined();
         await act(() => fireEvent.click(screen.getByRole('button', { name: 'Remove Temporary List' })));
         expect(savedSettings().lockedResults).not.toHaveProperty('custom_temporary_list');
-        expect(JSON.parse(localStorage.getItem('randomizer-settings') || '{}').customCategoryDefinitions).toEqual([]);
+        expect(JSON.parse(localStorage.getItem('randomizer-settings') || '{}').customCategoryDefinitions)
+            .toEqual([{ id: 'custom_second_list', label: 'Second List', values: [] }]);
     });
 
-    it('validates imports before asking for confirmation and applies custom data only after confirmation', async () => {
+    it('matches exact stunt type details when duplicate PR stunt names exist', async () => {
+        seedStoredSettings({
+            activeCategories: ['pr_stunt_name', 'pr_stunt_type'],
+            outputCount: 1,
+            lockedResults: { pr_stunt_type: ['Danger Sign'] },
+            locks: { pr_stunt_type: { 0: 'Danger Sign' } }
+        });
+        const originalFetch = global.fetch;
+        global.fetch = vi.fn(async (input: string | URL | Request) => {
+            if (input.toString().endsWith('/pr_stunts.csv')) {
+                return { ok: true, status: 200, text: async () => 'Name,Type\nTea Farm,Speed Zone\nTea Farm,Danger Sign\n' } as Response;
+            }
+            return originalFetch(input);
+        });
+        const { container } = render(Page);
+        await screen.findByText('Your Event', {}, { timeout: 8000 });
+        const stuntHeader = [...container.querySelectorAll('.text-xs.font-bold')]
+            .find(element => element.textContent?.trim() === 'Stunt')!;
+        const stuntCard = stuntHeader.closest('.bg-neutral-950')!;
+        expect(stuntCard.textContent).toContain('Tea Farm');
+        expect(stuntCard.textContent).toContain('Danger Sign');
+        expect(stuntCard.textContent).not.toContain('Speed Zone');
+        global.fetch = originalFetch;
+    });
+
+    it('validates imports before asking for confirmation and applies both modern and legacy custom categories', async () => {
         render(Page);
         const jsonInput = await screen.findByRole('textbox', { name: 'Settings JSON' });
         const imported: VersionedSettings = {
             version: 1,
             settings: {
-                activeCategories: ['custom_imported'], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 99, uniqueCombinations: false
+                activeCategories: ['custom_imported', 'legacy_list'], outputCount: 2, disabledAcquiredVia: [],
+                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
             },
             language: 'en',
+            customCategories: { legacy_list: ['One', 'Two'] },
             customCategoryDefinitions: [{ id: 'custom_imported', label: 'Imported', values: ['A', 'B'] }]
         };
         await act(() => fireEvent.input(jsonInput, { target: { value: JSON.stringify(imported) } }));
@@ -547,7 +609,11 @@ describe('Main Page Component', () => {
 
         await act(() => fireEvent.click(screen.getByRole('button', { name: 'Confirm and apply import' })));
         const saved = JSON.parse(localStorage.getItem('randomizer-settings') || '{}');
-        expect(saved.customCategoryDefinitions).toEqual(imported.customCategoryDefinitions);
+        expect(saved.customCategoryDefinitions).toEqual([
+            { id: 'custom_imported', label: 'Imported', values: ['A', 'B'] },
+            { id: 'legacy_list', label: 'legacy_list', values: ['One', 'Two'] }
+        ]);
         expect(saved.settings.activeCategories).toContain('custom_imported');
+        expect(saved.settings.activeCategories).toContain('legacy_list');
     });
 });

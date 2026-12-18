@@ -20,8 +20,8 @@ describe('csv loader', () => {
         expect(data[1]).toEqual({ header1: 'val3', header2: 'val4' });
     });
 
-    it('should trim headers', async () => {
-        const mockCsv = ' header1 ,  header2 \nval1,val2';
+    it('should trim headers and values', async () => {
+        const mockCsv = ' header1 ,  header2 \n val1 ,  val2 ';
         (global.fetch as any).mockResolvedValue({
             ok: true,
             text: () => Promise.resolve(mockCsv)

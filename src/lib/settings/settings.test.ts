@@ -50,8 +50,13 @@ describe('settings foundation', () => {
 			...sample, settings: { ...sample.settings, outputCount: SETTINGS_LIMITS.outputCount }
 		}).ok).toBe(true);
 		expect(validateSettings({
-			...sample, settings: { ...sample.settings, maxLaps: 100 }
+			...sample, settings: { ...sample.settings, maxLaps: SETTINGS_LIMITS.laps }
+		}).ok).toBe(true);
+		expect(validateSettings({
+			...sample, settings: { ...sample.settings, maxLaps: SETTINGS_LIMITS.laps + 1 }
 		}).ok).toBe(false);
+		expect(DEFAULT_ROLL_SETTINGS.maxLaps).toBe(50);
+		expect(DEFAULT_ROLL_SETTINGS.uniqueCombinations).toBe(true);
 		expect(validateSettings({
 			...sample, seed: 'x'.repeat(SETTINGS_LIMITS.seedLength + 1)
 		}).ok).toBe(false);

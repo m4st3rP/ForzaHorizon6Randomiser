@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onDestroy, onMount } from 'svelte';
+    import { replaceState as kitReplaceState } from '$app/navigation';
     import { base } from '$app/paths';
     import logo from '$lib/assets/favicon.svg';
     import { loadCsv } from '$lib/utils/csv';
@@ -12,12 +13,12 @@
     import { roll as rollDomain } from '$lib/domain/engine';
     import { writable, get } from 'svelte/store';
     import { createSettingsSession, trySaveVersionedSettings, type SettingsSession, type SettingsSource } from '$lib/settings/persistence';
-    import { DEFAULT_ROLL_SETTINGS, type CustomCategory, type RollSettings, type VersionedSettings } from '$lib/settings/settings';
+    import { DEFAULT_ROLL_SETTINGS, SETTINGS_LIMITS, type CustomCategory, type RollSettings, type VersionedSettings } from '$lib/settings/settings';
     import { replaceSettingsUrl } from '$lib/settings/url';
     import CustomCategories from '$lib/components/settings/CustomCategories.svelte';
     import SettingsTransfer from '$lib/components/settings/SettingsTransfer.svelte';
     import { getStoredLanguage, setStoredLanguage, SUPPORTED_LANGUAGES, t, translateDataValue, normalizeLanguage, type Language } from '$lib/i18n';
-    import type { Car, Race, PrStunt, CategoryResult, CarType, OptionData } from '$lib/types';
+    import type { Car, Race, PrStunt, CategoryResult, CarType, OptionData, DisplayOption } from '$lib/types';
 
     const settingsStore = writable<RollSettings>({
         activeCategories: [], outputCount: 1, disabledAcquiredVia: [], lockedResults: {},
@@ -53,6 +54,8 @@
     let preserveStoredSettings = $state(false);
     let rollStatus: string = $state('');
     let settingsError: string = $state('');
+    let linkCopied = $state(false);
+    let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
 
     // Extracted dynamic options
     let allAcquiredViaMethods: string[] = $state([]);
@@ -63,8 +66,55 @@
     // Filtered cars based on Collection logic
     let filteredCars = $derived(filterCars(cars, $settingsStore.disabledAcquiredVia || []));
 
-    // Dynamic options extracted from data
-    let dynamicOptions = $derived(deriveOptions(filteredCars, races, prStunts, carTypes, baseOptions));
+    // Memoize derived option lookups across repeated rolls with unchanged filters
+    let cachedOptionsKey = '';
+    let cachedOptions: Record<string, DisplayOption[]> = {};
+    function getRollOptions(disabledAcquiredVia: string[]): Record<string, DisplayOption[]> {
+        const key = `${cars.length}|${races.length}|${prStunts.length}|${carTypes.length}|${Object.keys(baseOptions).length}|${disabledAcquiredVia.join('\0')}`;
+        if (key !== cachedOptionsKey) {
+            cachedOptions = deriveOptions(
+                filterCars(cars, disabledAcquiredVia),
+                races, prStunts, carTypes, baseOptions
+            );
+            cachedOptionsKey = key;
+        }
+        return cachedOptions;
+    }
+
+    function extractCustomCategories(document: VersionedSettings): CustomCategory[] {
+        const definitions = [...(document.customCategoryDefinitions ?? [])];
+        const definedIds = new Set(definitions.map(category => category.id));
+        if (document.customCategories) {
+            for (const [id, values] of Object.entries(document.customCategories)) {
+                if (definedIds.has(id)) continue;
+                definitions.push({ id, label: id, values: [...values] });
+                definedIds.add(id);
+            }
+        }
+        return definitions;
+    }
+
+    function replaceBrowserUrl(url: string) {
+        try {
+            kitReplaceState(url, {});
+        } catch {
+            // Router may not be initialized yet (e.g. during initial hydration or tests)
+        }
+        const resolved = new URL(url, window.location.href).href;
+        if (window.location.href !== resolved) {
+            window.history.replaceState({}, '', url);
+        }
+    }
+
+    $effect(() => {
+        if (typeof document !== 'undefined') {
+            document.documentElement.lang = language;
+        }
+    });
+
+    onDestroy(() => {
+        if (copyResetTimer) clearTimeout(copyResetTimer);
+    });
 
     function currentSettingsDocument(seed = currentSeed, settings = get(settingsStore)): VersionedSettings {
         return {
@@ -112,7 +162,7 @@
         const saved = initial.value;
         if (saved) {
             settingsStore.set(saved.settings);
-            customCategoryDefinitions = saved.customCategoryDefinitions ?? [];
+            customCategoryDefinitions = extractCustomCategories(saved);
             language = normalizeLanguage(saved.language);
         } else {
             language = getStoredLanguage();
@@ -131,9 +181,9 @@
             prStunts = loadedPrStunts;
             carTypes = loadedCarTypes;
 
-            // Load the small standalone option lists
+            // Load the small standalone option lists (car_class is derived from cars.csv)
             const simpleCategories = [
-                'car_class', 'stock_tuned', 'car_value', 'drivetrain',
+                'stock_tuned', 'car_value', 'drivetrain',
                 'rarity', 'camera', 'laps', 'season', 'weather', 'time_of_day',
                 'horizon_play_type', 'horizon_track_type', 'horizon_class', 'horizon_drivetrain', 'horizon_collisions',
                 'horizon_special'
@@ -200,12 +250,9 @@
                 id: category.id, label: category.label, type: 'dynamic' as const, group: 'Car' as const
             }))
         ];
-        const rollOptions = deriveOptions(
-            filterCars(cars, settings.disabledAcquiredVia || []),
-            races, prStunts, carTypes, baseOptions
-        );
+        const rollOptions = getRollOptions(settings.disabledAcquiredVia || []);
         const minLaps = settings.minLaps || 1;
-        const maxLaps = settings.maxLaps || 99;
+        const maxLaps = settings.maxLaps || SETTINGS_LIMITS.laps;
         const rangedBaseOptions = {
             ...baseOptions,
             laps: (baseOptions.laps ?? []).filter(value => {
@@ -246,6 +293,11 @@
                     const row = byPosition.get(position);
                     const value = row?.[category.id];
                     if (value === undefined) return { value: '', omitted: true };
+                    if (category.id === 'pr_stunt_name') {
+                        const stuntDetails = row?.pr_stunt_type
+                            ?? [...new Set(prStunts.filter(stunt => stunt.Name === value).map(stunt => stunt.Type).filter(Boolean))].join(' / ');
+                        return { value, ...(stuntDetails ? { details: stuntDetails } : {}) };
+                    }
                     const option = rollOptions[category.id]?.find(item => item.value === value);
                     return { value, ...(option?.details ? { details: option.details } : {}) };
                 });
@@ -257,9 +309,7 @@
         try {
             const currentUrl = new URL(window.location.href);
             currentUrl.searchParams.delete('seed');
-            replaceSettingsUrl(currentSettingsDocument(seed, settings), currentUrl.toString(), url => {
-                window.history.replaceState({}, '', url);
-            });
+            replaceSettingsUrl(currentSettingsDocument(seed, settings), currentUrl.toString(), replaceBrowserUrl);
         } catch (reason) {
             rollStatus = [rollStatus, reason instanceof Error ? reason.message : String(reason)].filter(Boolean).join(' ');
         }
@@ -351,7 +401,7 @@
     function applyImportedSettings(document: VersionedSettings) {
         settingsReady = false;
         settingsStore.set(document.settings);
-        customCategoryDefinitions = document.customCategoryDefinitions ?? [];
+        customCategoryDefinitions = extractCustomCategories(document);
         language = normalizeLanguage(document.language);
         sessionSource = 'local';
         settingsReady = true;
@@ -359,15 +409,13 @@
     }
 
     function handleShareUrl(url: string) {
-        window.history.replaceState({}, '', url);
+        replaceBrowserUrl(url);
     }
 
     function updateUrlForCurrentSettings(settings = get(settingsStore)): string {
         const currentUrl = new URL(window.location.href);
         currentUrl.searchParams.delete('seed');
-        return replaceSettingsUrl(currentSettingsDocument(currentSeed, settings), currentUrl.toString(), url => {
-            window.history.replaceState({}, '', url);
-        });
+        return replaceSettingsUrl(currentSettingsDocument(currentSeed, settings), currentUrl.toString(), replaceBrowserUrl);
     }
 
     function syncCurrentSettingsUrl(settings = get(settingsStore)) {
@@ -379,13 +427,16 @@
         }
     }
 
-    async function copyCurrentShareLink(button: HTMLButtonElement) {
+    async function copyCurrentShareLink() {
         try {
             updateUrlForCurrentSettings();
             await navigator.clipboard.writeText(window.location.href);
-            const originalText = button.innerHTML;
-            button.innerHTML = `<span class="text-green-400">${tr('ui.copied')}</span>`;
-            setTimeout(() => button.innerHTML = originalText, 2000);
+            linkCopied = true;
+            if (copyResetTimer) clearTimeout(copyResetTimer);
+            copyResetTimer = setTimeout(() => {
+                linkCopied = false;
+                copyResetTimer = undefined;
+            }, 2000);
         } catch (reason) {
             rollStatus = reason instanceof Error ? reason.message : String(reason);
         }
@@ -398,11 +449,18 @@
     }
 
     function updateLapBound(field: 'minLaps' | 'maxLaps', event: Event) {
-        const value = Number((event.currentTarget as HTMLInputElement).value);
-        if (!Number.isInteger(value) || value < 1 || value > 99) return;
+        const input = event.currentTarget as HTMLInputElement;
+        const value = Number(input.value);
         const settings = get(settingsStore);
+        if (!Number.isInteger(value) || value < 1 || value > SETTINGS_LIMITS.laps) {
+            input.value = String(settings[field]);
+            return;
+        }
         const next = { ...settings, [field]: value };
-        if (next.minLaps > next.maxLaps) return;
+        if (next.minLaps > next.maxLaps) {
+            input.value = String(settings[field]);
+            return;
+        }
         settingsStore.set(next);
     }
 
@@ -444,8 +502,9 @@
     }
 
     function changeOutputCount(e: Event) {
-        const val = parseInt((e.target as HTMLInputElement).value);
-        if (val > 0 && val <= 12) {
+        const input = e.target as HTMLInputElement;
+        const val = parseInt(input.value);
+        if (val > 0 && val <= SETTINGS_LIMITS.outputCount) {
             settingsStore.update(s => {
                 const lockedResults = Object.fromEntries(
                     Object.entries(s.lockedResults).flatMap(([category, values]) => {
@@ -470,6 +529,8 @@
                 );
                 return { ...s, outputCount: val, lockedResults, locks };
             });
+        } else {
+            input.value = String(get(settingsStore).outputCount);
         }
     }
 
@@ -539,38 +600,51 @@
                     </div>
                     
                     <div class="space-y-4">
-                        <div class="flex items-center justify-between bg-neutral-950 p-4 rounded-xl border border-neutral-800">
-                            <label for="output-count" class="font-medium text-neutral-300">{tr('ui.outputs')}</label>
-                            <input 
-                                id="output-count" 
-                                type="number" 
-                                min="1" 
-                                max="12"
-                                value={$settingsStore.outputCount}
-                                onchange={changeOutputCount}
-                                class="bg-neutral-800 text-white w-16 px-2 py-1 rounded border border-neutral-700 text-center focus:outline-none focus:border-red-500 transition-colors"
-                            />
+                        <div class="bg-neutral-950 p-4 rounded-xl border border-neutral-800 space-y-3">
+                            <div class="flex items-center justify-between gap-3">
+                                <label for="output-count" class="font-medium text-neutral-300">{tr('ui.outputs')}</label>
+                                <input 
+                                    id="output-count" 
+                                    type="number" 
+                                    min="1" 
+                                    max={SETTINGS_LIMITS.outputCount}
+                                    value={$settingsStore.outputCount}
+                                    onchange={changeOutputCount}
+                                    class="bg-neutral-800 text-white w-16 px-2 py-1 rounded border border-neutral-700 text-center focus:outline-none focus:border-red-500 transition-colors"
+                                />
+                            </div>
+                            <div class="border-t border-neutral-800 pt-3 space-y-1">
+                                <label class="flex items-center gap-3 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        aria-describedby="unique-combinations-hint"
+                                        class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-950 shrink-0"
+                                        checked={$settingsStore.uniqueCombinations}
+                                        onchange={(event) => settingsStore.update(settings => ({
+                                            ...settings, uniqueCombinations: (event.currentTarget as HTMLInputElement).checked
+                                        }))}
+                                    />
+                                    <span class="text-sm font-medium text-neutral-200">{tr('ui.uniqueCombinations')}</span>
+                                </label>
+                                <p id="unique-combinations-hint" class="pl-7 text-xs text-neutral-400">{tr('ui.uniqueCombinationsHint')}</p>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-3 bg-neutral-950 p-4 rounded-xl border border-neutral-800">
-                            <label class="flex flex-col gap-1 text-sm text-neutral-300">
-                                {tr('ui.minLaps')}
-                                <input type="number" min="1" max="99" value={$settingsStore.minLaps}
-                                    onchange={(event) => updateLapBound('minLaps', event)}
-                                    class="bg-neutral-800 text-white px-2 py-1 rounded border border-neutral-700" />
-                            </label>
-                            <label class="flex flex-col gap-1 text-sm text-neutral-300">
-                                {tr('ui.maxLaps')}
-                                <input type="number" min="1" max="99" value={$settingsStore.maxLaps}
-                                    onchange={(event) => updateLapBound('maxLaps', event)}
-                                    class="bg-neutral-800 text-white px-2 py-1 rounded border border-neutral-700" />
-                            </label>
-                            <label class="col-span-2 flex items-center gap-2 text-sm text-neutral-300">
-                                <input type="checkbox" checked={$settingsStore.uniqueCombinations}
-                                    onchange={(event) => settingsStore.update(settings => ({
-                                        ...settings, uniqueCombinations: (event.currentTarget as HTMLInputElement).checked
-                                    }))} />
-                                {tr('ui.uniqueCombinations')}
-                            </label>
+                        <div class="bg-neutral-950 p-4 rounded-xl border border-neutral-800 space-y-3">
+                            <div class="text-xs font-semibold uppercase tracking-wider text-neutral-400">{tr('ui.lapRange')}</div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="flex flex-col gap-1 text-sm text-neutral-300">
+                                    {tr('ui.minLaps')}
+                                    <input type="number" min="1" max={SETTINGS_LIMITS.laps} value={$settingsStore.minLaps}
+                                        onchange={(event) => updateLapBound('minLaps', event)}
+                                        class="bg-neutral-800 text-white px-2 py-1 rounded border border-neutral-700 focus:outline-none focus:border-red-500 transition-colors" />
+                                </label>
+                                <label class="flex flex-col gap-1 text-sm text-neutral-300">
+                                    {tr('ui.maxLaps')}
+                                    <input type="number" min="1" max={SETTINGS_LIMITS.laps} value={$settingsStore.maxLaps}
+                                        onchange={(event) => updateLapBound('maxLaps', event)}
+                                        class="bg-neutral-800 text-white px-2 py-1 rounded border border-neutral-700 focus:outline-none focus:border-red-500 transition-colors" />
+                                </label>
+                            </div>
                         </div>
 
                         <div>
@@ -785,9 +859,13 @@
                                     <button 
                                         class="text-red-400 hover:text-red-300 transition-colors p-2 bg-red-500/10 rounded-lg"
                                         title={tr('ui.copyLink')}
-                                        onclick={(event) => copyCurrentShareLink(event.currentTarget as HTMLButtonElement)}
+                                        onclick={copyCurrentShareLink}
                                     >
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                        {#if linkCopied}
+                                            <span class="text-green-400">{tr('ui.copied')}</span>
+                                        {:else}
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                        {/if}
                                     </button>
                                 </div>
                             </div>

@@ -19,7 +19,7 @@ export interface CustomCategory {
 
 export const SETTINGS_LIMITS = {
 	outputCount: 12,
-	laps: 99,
+	laps: 50,
 	seedLength: 128,
 	categoryIdLength: 64,
 	labelLength: 80,
@@ -35,8 +35,8 @@ export type SettingsLanguage = 'en' | 'de';
 
 export const DEFAULT_ROLL_SETTINGS: Pick<RollSettings, 'minLaps' | 'maxLaps' | 'uniqueCombinations'> = {
 	minLaps: 1,
-	maxLaps: 99,
-	uniqueCombinations: false
+	maxLaps: 50,
+	uniqueCombinations: true
 };
 
 /** Stable, shareable settings document. `customCategories` maps category IDs to selected values. */

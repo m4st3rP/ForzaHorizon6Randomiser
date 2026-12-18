@@ -54,7 +54,7 @@ describe('car updater', () => {
 		expect(fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8')).toBe('2026-01-01');
 	});
 
-	it('runs the pnpm entrypoint with mocked fetch and an isolated output directory', () => {
+	it('runs the package script entrypoint with mocked fetch and an isolated output directory', () => {
 		const folder = files();
 		const fixturePath = path.join(folder, 'source.html');
 		const preloadPath = path.join(folder, 'mock-fetch.mjs');
@@ -66,8 +66,14 @@ describe('car updater', () => {
 		const beforeCars = fs.readFileSync(path.join(folder, 'cars.csv'), 'utf8');
 		const beforeDate = fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8');
 		const repo = path.resolve('.');
-		const command = process.platform === 'win32' ? (process.env.ComSpec ?? 'cmd.exe') : 'pnpm';
-		const args = process.platform === 'win32' ? ['/d', '/s', '/c', 'pnpm run update-cars'] : ['run', 'update-cars'];
+		let runner = 'pnpm';
+		try {
+			execFileSync(process.platform === 'win32' ? 'where' : 'which', ['pnpm'], { stdio: 'ignore' });
+		} catch {
+			runner = 'npm';
+		}
+		const command = process.platform === 'win32' ? (process.env.ComSpec ?? 'cmd.exe') : runner;
+		const args = process.platform === 'win32' ? ['/d', '/s', '/c', `${runner} run update-cars`] : ['run', 'update-cars'];
 		execFileSync(command, args, {
 			cwd: repo,
 			env: {

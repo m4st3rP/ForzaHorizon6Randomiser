@@ -63,7 +63,7 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
       version: 1,
       settings: {
         activeCategories: ['car_class'], outputCount: 2, disabledAcquiredVia: [],
-        lockedResults: {}, minLaps: 1, maxLaps: 99, uniqueCombinations: false
+        lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
       },
       seed: 'local-only-seed',
       language: 'en'
@@ -97,8 +97,8 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
     expect(shared.settings).toMatchObject({
       outputCount: 1,
       minLaps: 1,
-      maxLaps: 99,
-      uniqueCombinations: false
+      maxLaps: 50,
+      uniqueCombinations: true
     });
   });
 
@@ -210,7 +210,7 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
     await page.getByRole('button', { name: 'Racing', exact: true }).click();
     await page.getByLabel('Outputs').fill('6');
     await page.getByLabel('Outputs').press('Tab');
-    await page.getByRole('checkbox', { name: /Require unique complete/ }).check();
+    await expect(page.getByRole('checkbox', { name: /No duplicate combinations/ })).toBeChecked();
 
     await page.locator('#new-category').fill('Race Notes');
     await page.getByRole('button', { name: 'Add category' }).click();
@@ -226,7 +226,7 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
     await expect(cards).toBeVisible();
     const valuesByCategory = async (container: typeof cards) => container.evaluate(element => {
       const lines = ((element as HTMLElement).innerText ?? '').split('\n').map(line => line.trim()).filter(Boolean);
-      const categories = ['CLASS', 'TYPE', 'CATEGORY.CUSTOM_RACE_NOTES', 'TRACK', 'TYPE', 'LAPS'];
+      const categories = ['CLASS', 'TYPE', 'RACE NOTES', 'TRACK', 'TYPE', 'LAPS'];
       const found: Record<string, string[]> = {};
       let cursor = lines.indexOf('Car') + 1;
       for (const category of categories) {
@@ -276,7 +276,7 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
       version: 1,
       settings: {
         activeCategories: ['car_class'], outputCount: 2, disabledAcquiredVia: [],
-        lockedResults: {}, minLaps: 1, maxLaps: 99, uniqueCombinations: false
+        lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
       },
       language: 'en'
     })));
@@ -289,8 +289,8 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
     await expect(restoredCard.getByRole('button', { name: /Unlock Category/ }).first()).toBeVisible();
     expect(await restoredCard.innerText()).toBe(visibleBeforeShare);
     await expect(restoredPage.getByLabel('Outputs')).toHaveValue('6');
-    await expect(restoredPage.getByRole('checkbox', { name: /Require unique complete/ })).toBeChecked();
-    await expect(restoredCard).toContainText('category.custom_race_notes');
+    await expect(restoredPage.getByRole('checkbox', { name: /No duplicate combinations/ })).toBeChecked();
+    await expect(restoredCard).toContainText('Race Notes');
 
     const storedSettings = await restoredPage.evaluate(() => JSON.parse(window.localStorage.getItem('randomizer-settings') || 'null'));
     expect(storedSettings.settings.outputCount).toBe(2);

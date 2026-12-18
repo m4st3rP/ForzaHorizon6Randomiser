@@ -1,4 +1,5 @@
 import type { Car, CarType, DisplayOption, PrStunt, Race } from '$lib/types';
+import { decadeForYear } from '$lib/domain/engine';
 
 export function parseDisplayOption(value: string): DisplayOption {
     const separator = value.indexOf('||');
@@ -30,7 +31,7 @@ export function deriveOptions(
         return match ? parseInt(match[1]) : null;
     }).filter((year): year is number => year !== null);
     opts.year = strings([...new Set(years.map(String))].sort());
-    opts.decades = strings([...new Set(years.map(year => `${Math.floor(year / 10) * 10}s`))].sort());
+    opts.decades = strings([...new Set(years.map(decadeForYear))].sort());
     opts.countries = strings([...new Set(cars.map(car => car.Country).filter(Boolean))].sort());
     opts.specific_car = cars.map(car => {
         const acquired = car.Collection?.trim() || '';

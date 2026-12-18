@@ -2,7 +2,6 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/svelte
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import Page from '../../routes/+page.svelte';
 import { setupFetchMock } from '../../../tests/mocks/fetch';
-import { settingsStore } from '../stores/randomizer';
 
 // Mock $app/navigation
 vi.mock('$app/navigation', () => ({
@@ -33,12 +32,12 @@ vi.mock('$app/paths', () => ({
 describe('Category Sub-types', () => {
     beforeEach(() => {
         localStorage.clear();
-        settingsStore.set({
+        localStorage.setItem('randomizer-settings', JSON.stringify({
             activeCategories: ['broader_car_categories'],
             outputCount: 1,
             disabledAcquiredVia: [],
             lockedResults: {}
-        });
+        }));
         setupFetchMock();
         vi.clearAllMocks();
     });

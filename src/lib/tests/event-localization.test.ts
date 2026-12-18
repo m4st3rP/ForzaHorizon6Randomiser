@@ -11,7 +11,7 @@ import { roll } from '../domain/engine';
 describe('German event result display', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it('renders actual padded race CSV fields in German without changing their identifiers', async () => {
+    it('renders race CSV fields cleanly in German without leading whitespace', async () => {
         const csv = readFileSync(join(process.cwd(), 'static/data/races.csv'), 'utf8');
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
             ok: true,
@@ -19,8 +19,8 @@ describe('German event result display', () => {
         }));
         const races = await loadCsv<Race>('/data/races.csv');
         const race = races.find(item => item.Name === 'Shirakawa Circuit')!;
-        expect(race.Type).toBe(' Road');
-        expect(race.Subtype).toBe(' Circuit');
+        expect(race.Type).toBe('Road');
+        expect(race.Subtype).toBe('Circuit');
 
         const show = (categoryId: string, value: string) => {
             const result: CategoryResult = {
@@ -34,8 +34,6 @@ describe('German event result display', () => {
         expect(screen.getByText('Shirakawa-Rundkurs')).toBeTruthy();
         expect(screen.getByText('Streckenrennen')).toBeTruthy();
         expect(screen.getByText('Rundkurs')).toBeTruthy();
-        expect(race.Type).toBe(' Road');
-        expect(race.Subtype).toBe(' Circuit');
         name.unmount();
         type.unmount();
         subtype.unmount();
@@ -56,8 +54,8 @@ describe('German event result display', () => {
         for (const [name, type, subtype, german] of expected) {
             const matches = races.filter(race => race.Name === name);
             expect(matches).toHaveLength(1);
-            expect(matches[0].Type.trim()).toBe(type);
-            expect(matches[0].Subtype.trim()).toBe(subtype);
+            expect(matches[0].Type).toBe(type);
+            expect(matches[0].Subtype).toBe(subtype);
             const { request } = adaptAppData({
                 cars: [], races, prStunts: [], carTypes: [],
                 activeCategories: ['track', 'tracktype', 'track_subtype'],
@@ -66,8 +64,8 @@ describe('German event result display', () => {
             const rolled = roll(request);
             expect(rolled.results).toHaveLength(1);
             expect(rolled.results[0].track).toBe(name);
-            expect(rolled.results[0].tracktype.trim()).toBe(type);
-            expect(rolled.results[0].track_subtype.trim()).toBe(subtype);
+            expect(rolled.results[0].tracktype).toBe(type);
+            expect(rolled.results[0].track_subtype).toBe(subtype);
             const result: CategoryResult = {
                 categoryId: 'track', label: 'Track', group: 'Track', results: [{ value: name }]
             };
@@ -90,7 +88,7 @@ describe('German event result display', () => {
         expect(result.results[0].value).toBe('River Split');
     });
 
-    it('translates each car type in broad-category details without modifying the source', () => {
+    it('translates both broader car category name and car type details in German', () => {
         const result: CategoryResult = {
             categoryId: 'broader_car_categories',
             label: 'Category',
@@ -98,6 +96,7 @@ describe('German event result display', () => {
             results: [{ value: 'Track & Race', details: 'Classic Racers, Extreme Track Toys' }]
         };
         render(ResultCard, { result, locked: false, ontogglelock: () => {}, language: 'de' });
+        expect(screen.getByText('Strecke & Rennen')).toBeTruthy();
         expect(screen.getByText('Klassische Racer, Extreme-Track-Toys')).toBeTruthy();
         expect(result.results[0].details).toBe('Classic Racers, Extreme Track Toys');
     });

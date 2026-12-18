@@ -12,6 +12,7 @@ export async function loadCsv<T>(url: string): Promise<T[]> {
             header: true,
             skipEmptyLines: true,
             transformHeader: (header) => header.trim(),
+            transform: (value) => value.trim(),
             complete: (results) => {
                 resolve(results.data as T[]);
             },
