@@ -74,11 +74,15 @@ export function roll(request: RollRequest): RollResult {
       const standaloneOptions = standalone.map(category => [...new Set(category.values ?? [])].filter(value =>
         request.locks?.[category.id]?.[position] === undefined || request.locks[category.id][position] === value));
       const marker = (request.tougeMarker ?? 'touge').toLowerCase();
+      const raceIdentifiesTouge = (raceGroup: readonly RollCategory[], race: DomainRecord) =>
+        raceGroup.some(category =>
+          (category.id === 'track' && race.values.__touge === 'true') ||
+          race.values[category.id]!.toLowerCase().includes(marker)
+        );
       const viableRaces = groups.has('race')
         ? compatible('race', groups.get('race')!).filter(race => {
             const raceGroup = groups.get('race')!;
-            const touge = race.values.__touge === 'true' ||
-              raceGroup.some(category => race.values[category.id]!.toLowerCase().includes(marker));
+            const touge = raceIdentifiesTouge(raceGroup, race);
             const carGroup = groups.get('car');
             const stuntGroup = groups.get('stunt');
             return (!carGroup || compatible('car', touge
@@ -98,7 +102,7 @@ export function roll(request: RollRequest): RollResult {
         const selected: DomainRecord = candidates[Math.floor(random() * candidates.length)];
         for (const c of use) row[c.id] = selected.values[c.id]!;
         if (kind === 'race') {
-          touge = selected.values.__touge === 'true' || use.some(c => selected.values[c.id]!.toLowerCase().includes(marker));
+          touge = raceIdentifiesTouge(use, selected);
         }
       }
       if (!valid) continue;
@@ -132,7 +136,10 @@ export function roll(request: RollRequest): RollResult {
       r.values[c.id] !== undefined &&
       (request.locks?.[c.id]?.[position] === undefined || request.locks[c.id][position] === r.values[c.id])))) {
       const values = Object.fromEntries(races.map(c => [c.id, record.values[c.id]!]));
-      const touge = record.values.__touge === 'true' || races.some(c => record.values[c.id]!.toLowerCase().includes(marker));
+      const touge = races.some(c =>
+        (c.id === 'track' && record.values.__touge === 'true') ||
+        record.values[c.id]!.toLowerCase().includes(marker)
+      );
       const key = JSON.stringify([values, touge]);
       const old = raceOptions!.get(key);
       raceOptions!.set(key, { values, touge, weight: (old?.weight ?? 0n) + 1n });

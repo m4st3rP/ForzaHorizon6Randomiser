@@ -259,4 +259,20 @@ describe('pure roll engine', () => {
     expect(decadeForYear(1949)).toBe('Pre-1950s');
     expect(decadeForYear(1950)).toBe('1950s');
   });
+
+  it('does not omit car_class when only track_subtype (Sprint) is active', () => {
+    const sprintOnly = roll({
+      categories: [
+        { id: 'track_subtype', relation: 'race' },
+        { id: 'car_class', relation: 'car' }
+      ],
+      records: [
+        { kind: 'race', values: { track: 'Mt. Haruna', tracktype: 'Touge', track_subtype: 'Sprint', __touge: 'true' } },
+        { kind: 'car', values: { car_class: 'A' } }
+      ],
+      count: 1, seed: 'subtype-only', unique: true
+    });
+    expect(sprintOnly.results).toEqual([{ track_subtype: 'Sprint', car_class: 'A' }]);
+  });
 });
+

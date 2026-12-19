@@ -1,4 +1,4 @@
-import { validateSettings, type VersionedSettings } from './settings';
+import { normalizeLegacyLapBounds, validateSettings, type VersionedSettings } from './settings';
 
 export const DEFAULT_MAX_URL_LENGTH = 2000;
 export const DEFAULT_MAX_URL_INPUT_LENGTH = 16_384;
@@ -60,7 +60,7 @@ export function decodeSettingsUrl(
 		const url = new URL(input, 'https://settings.invalid/');
 		const encoded = url.searchParams.get(PARAMETER);
 		if (!encoded) return { ok: false, error: 'URL does not contain settings' };
-		const checked = validateSettings(JSON.parse(decodeBase64Url(encoded)));
+		const checked = validateSettings(normalizeLegacyLapBounds(JSON.parse(decodeBase64Url(encoded))));
 		return checked.ok ? checked : { ok: false, error: checked.errors.join('; ') };
 	} catch (error) {
 		return { ok: false, error: `Invalid settings URL: ${error instanceof Error ? error.message : String(error)}` };

@@ -210,3 +210,34 @@ export function migrateRandomizerSettings(input: unknown): SettingsValidation {
 			: {})
 	});
 }
+
+const LEGACY_MAX_LAPS = 99;
+
+/** Clamps legacy lap bounds from the earlier 1–99 limit to the current 1–50 limit without hiding invalid ranges. */
+export function normalizeLegacyLapBounds(input: unknown): unknown {
+	if (!isRecord(input)) return input;
+	const clampBounds = (target: Record<string, unknown>): Record<string, unknown> => {
+		const min = target.minLaps;
+		const max = target.maxLaps;
+		const minValidLegacy = min === undefined ||
+			(Number.isSafeInteger(min) && (min as number) >= 1 && (min as number) <= LEGACY_MAX_LAPS);
+		const maxValidLegacy = max === undefined ||
+			(Number.isSafeInteger(max) && (max as number) >= 1 && (max as number) <= LEGACY_MAX_LAPS);
+		if (!minValidLegacy || !maxValidLegacy) return target;
+		if (min !== undefined && max !== undefined && (min as number) > (max as number)) return target;
+		const needsClamp = (typeof min === 'number' && min > SETTINGS_LIMITS.laps) ||
+			(typeof max === 'number' && max > SETTINGS_LIMITS.laps);
+		if (!needsClamp) return target;
+		return {
+			...target,
+			...(typeof min === 'number' ? { minLaps: Math.min(min, SETTINGS_LIMITS.laps) } : {}),
+			...(typeof max === 'number' ? { maxLaps: Math.min(max, SETTINGS_LIMITS.laps) } : {})
+		};
+	};
+	if ('version' in input && isRecord(input.settings)) {
+		const nextSettings = clampBounds(input.settings);
+		return nextSettings === input.settings ? input : { ...input, settings: nextSettings };
+	}
+	return clampBounds(input);
+}
+

@@ -616,4 +616,40 @@ describe('Main Page Component', () => {
         expect(saved.settings.activeCategories).toContain('custom_imported');
         expect(saved.settings.activeCategories).toContain('legacy_list');
     });
+
+    it('resets settings, custom categories, locks, and storage errors after inline confirmation', async () => {
+        localStorage.setItem('randomizer-settings', JSON.stringify({
+            version: 1,
+            settings: {
+                activeCategories: ['car_class'], outputCount: 4, disabledAcquiredVia: ['Wheelspin'],
+                lockedResults: { car_class: ['A'] }, minLaps: 1, maxLaps: 500, uniqueCombinations: false
+            },
+            language: 'en'
+        }));
+        render(Page);
+        expect(await screen.findByText(/settings\.maxLaps must be an integer from 1 to 50/i)).toBeTruthy();
+
+        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reset settings' })));
+        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })));
+        expect(screen.getByRole('button', { name: 'Reset settings' })).toBeTruthy();
+
+        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reset settings' })));
+        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Confirm reset' })));
+
+        await waitFor(() => {
+            expect(screen.queryByText(/settings\.maxLaps/i)).toBeNull();
+            const stored = JSON.parse(localStorage.getItem('randomizer-settings') || '{}');
+            expect(stored.settings).toMatchObject({
+                activeCategories: ['car_class', 'car_type', 'tracktype', 'season', 'time_of_day', 'weather'],
+                outputCount: 1,
+                disabledAcquiredVia: [],
+                lockedResults: {},
+                minLaps: 1,
+                maxLaps: 50,
+                uniqueCombinations: true
+            });
+            expect(stored.customCategoryDefinitions).toEqual([]);
+        });
+    });
 });
+

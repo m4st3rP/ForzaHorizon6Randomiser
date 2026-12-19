@@ -57,7 +57,10 @@
     <div class="text-xs font-bold {locked ? 'text-red-500/70' : 'text-neutral-500'} uppercase tracking-wider mb-2 pr-8">{categoryLabel}</div>
     <div class={result.results.length > 1 ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1' : 'space-y-1'}>
         {#each result.results as res}
-            <div class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words">
+            <div
+                class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words"
+                title={res.omitted ? t(result.categoryId === 'car_class' ? 'ui.omittedTougeClass' : 'ui.omittedUnavailable', language) : undefined}
+            >
                 {res.omitted ? '---' : translateDataValue(result.categoryId, res.value, language) || '---'}
                 {#if res.details}
                     <span class="block text-sm md:text-base font-normal text-neutral-400 mt-1">{translateDetails(translateDataValue(result.categoryId, res.details, language))}</span>

@@ -102,4 +102,28 @@ describe('versioned settings persistence and URL precedence', () => {
 		expect(session.source).toBe('local');
 		expect(session.errors).toHaveLength(1);
 	});
+
+	it('clamps legacy 1-99 lap bounds from local storage and shared URLs to 1-50 without errors', () => {
+		const storage = memoryStorage();
+		const legacySaved = {
+			...sample,
+			settings: { ...sample.settings, minLaps: 1, maxLaps: 99 }
+		};
+		storage.setItem(VERSIONED_SETTINGS_KEY, JSON.stringify(legacySaved));
+		const session = get(createSettingsSession({ storage }));
+		expect(session.errors).toEqual([]);
+		expect(session.source).toBe('local');
+		expect(session.value?.settings.maxLaps).toBe(SETTINGS_LIMITS.laps);
+
+		const encodedLegacy = Buffer.from(JSON.stringify(legacySaved))
+			.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+		const fromUrl = get(createSettingsSession({
+			storage: memoryStorage(),
+			url: `https://example.test/?settings=${encodedLegacy}`
+		}));
+		expect(fromUrl.errors).toEqual([]);
+		expect(fromUrl.source).toBe('url');
+		expect(fromUrl.value?.settings.maxLaps).toBe(SETTINGS_LIMITS.laps);
+	});
 });
+

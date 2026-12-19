@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
 import { writable, type Writable } from 'svelte/store';
-import { migrateRandomizerSettings, SETTINGS_LIMITS, validateSettings, type VersionedSettings } from './settings';
+import { migrateRandomizerSettings, normalizeLegacyLapBounds, SETTINGS_LIMITS, validateSettings, type VersionedSettings } from './settings';
 import { decodeSettingsUrl } from './url';
 
 /** Keep the canonical envelope at the legacy key so there is only one persistence source. */
@@ -49,7 +49,7 @@ export function createSettingsSession(options: {
 				errors.push(`Saved settings exceed ${SETTINGS_LIMITS.documentLength} characters`);
 			} else {
 			try {
-				const parsed: unknown = JSON.parse(current);
+				const parsed: unknown = normalizeLegacyLapBounds(JSON.parse(current));
 				const checked = parsed && typeof parsed === 'object' && 'version' in parsed
 					? validateSettings(parsed)
 					: migrateRandomizerSettings(parsed);
@@ -99,3 +99,15 @@ export function trySaveVersionedSettings(
 		return { ok: false, errors: [error instanceof Error ? error.message : String(error)] };
 	}
 }
+
+/** Clears saved local settings keys safely without throwing if storage is unavailable. */
+export function tryClearSavedSettings(storage: Storage): boolean {
+	try {
+		storage.removeItem(VERSIONED_SETTINGS_KEY);
+		storage.removeItem('randomizer-settings-v1');
+		return true;
+	} catch {
+		return false;
+	}
+}
+

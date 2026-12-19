@@ -12,7 +12,7 @@
     import { adaptAppData } from '$lib/domain/adapter';
     import { roll as rollDomain } from '$lib/domain/engine';
     import { writable, get } from 'svelte/store';
-    import { createSettingsSession, trySaveVersionedSettings, type SettingsSession, type SettingsSource } from '$lib/settings/persistence';
+    import { createSettingsSession, tryClearSavedSettings, trySaveVersionedSettings, type SettingsSession, type SettingsSource } from '$lib/settings/persistence';
     import { DEFAULT_ROLL_SETTINGS, SETTINGS_LIMITS, type CustomCategory, type RollSettings, type VersionedSettings } from '$lib/settings/settings';
     import { replaceSettingsUrl } from '$lib/settings/url';
     import CustomCategories from '$lib/components/settings/CustomCategories.svelte';
@@ -20,6 +20,7 @@
     import { getStoredLanguage, setStoredLanguage, SUPPORTED_LANGUAGES, t, translateDataValue, normalizeLanguage, type Language } from '$lib/i18n';
     import type { Car, Race, PrStunt, CategoryResult, CarType, OptionData, DisplayOption } from '$lib/types';
 
+    const DEFAULT_ACTIVE_CATEGORIES = ['car_class', 'car_type', 'tracktype', 'season', 'time_of_day', 'weather'];
     const settingsStore = writable<RollSettings>({
         activeCategories: [], outputCount: 1, disabledAcquiredVia: [], lockedResults: {},
         ...DEFAULT_ROLL_SETTINGS
@@ -54,6 +55,7 @@
     let preserveStoredSettings = $state(false);
     let rollStatus: string = $state('');
     let settingsError: string = $state('');
+    let confirmingReset = $state(false);
     let linkCopied = $state(false);
     let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -199,7 +201,7 @@
             // Initialize store if empty
             if (!saved && (!$settingsStore.activeCategories || $settingsStore.activeCategories.length === 0)) {
                 // Enable some typical defaults
-                $settingsStore.activeCategories = ['car_class', 'car_type', 'tracktype', 'season', 'time_of_day', 'weather'];
+                $settingsStore.activeCategories = [...DEFAULT_ACTIVE_CATEGORIES];
             }
 
             try {
@@ -448,6 +450,34 @@
         persistLocalSettings();
     }
 
+    function resetAllSettings() {
+        confirmingReset = false;
+        settingsReady = false;
+        sessionSource = 'local';
+        preserveStoredSettings = false;
+        settingsError = '';
+        customCategoryDefinitions = [];
+        try {
+            tryClearSavedSettings(localStorage);
+        } catch {
+            // Storage may be unavailable; continue resetting the active session.
+        }
+        const defaults: RollSettings = {
+            activeCategories: [...DEFAULT_ACTIVE_CATEGORIES],
+            outputCount: 1,
+            disabledAcquiredVia: [],
+            lockedResults: {},
+            ...DEFAULT_ROLL_SETTINGS
+        };
+        settingsStore.set(defaults);
+        settingsReady = true;
+        if (!loading && !error) {
+            roll(undefined, defaults);
+        } else {
+            persistLocalSettings(defaults);
+        }
+    }
+
     function updateLapBound(field: 'minLaps' | 'maxLaps', event: Event) {
         const input = event.currentTarget as HTMLInputElement;
         const value = Number(input.value);
@@ -595,8 +625,35 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 <!-- Settings Panel -->
                 <div class="lg:col-span-4 space-y-6 bg-neutral-900 p-6 rounded-3xl border border-neutral-800 shadow-xl">
-                    <div class="flex items-center justify-between border-b border-neutral-800 pb-4 mb-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-4 mb-4">
                         <h2 class="text-xl font-bold text-neutral-200">{tr('ui.configuration')}</h2>
+                        {#if confirmingReset}
+                            <div class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onclick={resetAllSettings}
+                                    class="text-xs px-2.5 py-1.5 rounded-lg border border-red-500 bg-red-600 text-white font-semibold hover:bg-red-500 transition-colors"
+                                >
+                                    {tr('ui.confirmReset')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick={() => { confirmingReset = false; }}
+                                    class="text-xs px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-300 hover:border-neutral-500 transition-colors"
+                                >
+                                    {tr('ui.cancel')}
+                                </button>
+                            </div>
+                        {:else}
+                            <button
+                                type="button"
+                                onclick={() => { confirmingReset = true; }}
+                                title={tr('ui.resetSettingsTitle')}
+                                class="text-xs px-2.5 py-1.5 rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors"
+                            >
+                                {tr('ui.resetSettings')}
+                            </button>
+                        {/if}
                     </div>
                     
                     <div class="space-y-4">
