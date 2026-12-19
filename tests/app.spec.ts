@@ -200,11 +200,16 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
   });
 
   test('shared settings restore unique Touge rolls, positional locks, custom categories, and placeholders in an isolated browser', async ({ browser, page }) => {
-    const tougeFixture = await (await import('node:fs/promises')).readFile('tests/fixtures/races-touge-integration.csv', 'utf8');
+    const fs = await import('node:fs/promises');
+    const carsFixture = await fs.readFile('tests/fixtures/cars.csv', 'utf8');
+    const tougeFixture = await fs.readFile('tests/fixtures/races-touge-integration.csv', 'utf8');
+    await page.route('**/data/cars.csv', route => route.fulfill({
+      status: 200, contentType: 'text/csv', body: carsFixture
+    }));
     await page.route('**/data/races.csv', route => route.fulfill({
       status: 200, contentType: 'text/csv', body: tougeFixture
     }));
-    await page.goto('/?seed=touge-integration-25');
+    await page.goto('/?seed=touge-integration-15');
     await expect(page.getByText('Configuration')).toBeVisible();
     await page.getByTitle('Select no categories').click();
     await page.getByRole('button', { name: 'Racing', exact: true }).click();
@@ -261,10 +266,10 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
 
     const trackLock = cards.getByRole('button', { name: /Lock Category Track/ });
     await trackLock.click();
-    const lockedTracks = (await valuesByCategory(cards)).Track;
+    const lockedTracks = (await valuesByCategory(cards)).TRACK;
     await page.getByRole('button', { name: 'Roll', exact: true }).click();
     const rerolledValues = await valuesByCategory(cards);
-    expect(rerolledValues.Track).toEqual(lockedTracks);
+    expect(rerolledValues.TRACK).toEqual(lockedTracks);
     assertUniqueRows(rerolledValues);
     await expect(cards.getByRole('button', { name: /Unlock Category/ }).first()).toBeVisible();
 
@@ -280,6 +285,9 @@ test.describe('Forza Horizon 6 Randomizer E2E', () => {
       },
       language: 'en'
     })));
+    await restoredPage.route('**/data/cars.csv', route => route.fulfill({
+      status: 200, contentType: 'text/csv', body: carsFixture
+    }));
     await restoredPage.route('**/data/races.csv', route => route.fulfill({
       status: 200, contentType: 'text/csv', body: tougeFixture
     }));
