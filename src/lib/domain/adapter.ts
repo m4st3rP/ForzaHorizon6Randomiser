@@ -1,4 +1,5 @@
 import type { Car, CarType, PrStunt, Race } from '../types';
+import { CAR_CLASSES, carClassIndex, type CarClass } from '../settings/settings';
 import type { DomainRecord, RecordKind, RollCategory, RollRequest } from './engine';
 
 export interface CustomCategoryInput {
@@ -16,6 +17,10 @@ export interface AppRollInput {
   count: number;
   seed: string | number;
   disabledAcquiredVia?: readonly string[];
+  minCarClass?: CarClass;
+  maxCarClass?: CarClass;
+  disabledTrackTypes?: readonly string[];
+  disabledTrackSubtypes?: readonly string[];
   /** Existing settings format: one locked value per output position. */
   lockedResults?: Readonly<Record<string, readonly string[]>>;
   customCategories?: readonly CustomCategoryInput[];
@@ -49,11 +54,48 @@ const stuntFields: Readonly<Record<string, string>> = {
   pr_stunt_type: 'pr_stunt_type'
 };
 
-/** Match the app's current acquisition-source filter semantics. */
-export function filterEligibleCars(cars: readonly Car[], disabled: readonly string[] = []): Car[] {
+/** Extract the normalized performance class token (e.g. "900 D" -> "D"). */
+export function extractCarClass(carClass: string | undefined): CarClass | undefined {
+  const classMatch = String(carClass ?? '').match(/(?:^|\s)(D|C|B|A|S1|S2|R|X)$/i);
+  return classMatch?.[1]?.toUpperCase() as CarClass | undefined;
+}
+
+/** Match the app's acquisition-source and optional car-class range filter semantics. */
+export function filterEligibleCars(
+  cars: readonly Car[],
+  disabled: readonly string[] = [],
+  minCarClass?: CarClass,
+  maxCarClass?: CarClass
+): Car[] {
+  const minIndex = minCarClass ? carClassIndex(minCarClass) : 0;
+  const maxIndex = maxCarClass ? carClassIndex(maxCarClass) : CAR_CLASSES.length - 1;
+  const filterByClass = minIndex > 0 || maxIndex < CAR_CLASSES.length - 1;
   return cars.filter(car => {
     const sources = (car.Collection ?? '').split(',').map(s => s.trim()).filter(Boolean);
-    return !sources.length || sources.some(source => !disabled.includes(source));
+    if (sources.length && !sources.some(source => !disabled.includes(source))) return false;
+    if (!filterByClass) return true;
+    const token = extractCarClass(car['Car Class']);
+    if (!token) return false;
+    const index = carClassIndex(token);
+    return index >= minIndex && index <= maxIndex;
+  });
+}
+
+/** Filter race records by excluding any disabled track types or subtypes. */
+export function filterEligibleRaces(
+  races: readonly Race[],
+  disabledTrackTypes: readonly string[] = [],
+  disabledTrackSubtypes: readonly string[] = []
+): Race[] {
+  if (!disabledTrackTypes.length && !disabledTrackSubtypes.length) return [...races];
+  const disabledTypes = new Set(disabledTrackTypes.map(type => type.trim()).filter(Boolean));
+  const disabledSubtypes = new Set(disabledTrackSubtypes.map(subtype => subtype.trim()).filter(Boolean));
+  return races.filter(race => {
+    const type = String(race.Type ?? '').trim();
+    if (type && disabledTypes.has(type)) return false;
+    const subtype = String(race.Subtype ?? '').trim();
+    if (subtype && disabledSubtypes.has(subtype)) return false;
+    return true;
   });
 }
 
@@ -64,12 +106,11 @@ function carValues(car: Car, mappings: ReadonlyMap<string, string>, warnings: Se
   if (type && broad === undefined) warnings.add(`No broad-category mapping for car type "${type}".`);
   // Dataset stores performance rating and class together (e.g. "900 D"),
   // while the app's selectable class list contains only the class token.
-  const classMatch = String(car['Car Class'] ?? '').match(/(?:^|\s)(D|C|B|A|S1|S2|R|X)$/i);
   const values: Record<string, string | undefined> = {
     manufacturer: car.Make,
     car_type: type,
     countries: car.Country,
-    car_class: classMatch?.[1]?.toUpperCase(),
+    car_class: extractCarClass(car['Car Class']),
     specific_car: car['Car Name'],
     broader_car_categories: broad
   };
@@ -96,9 +137,10 @@ export function adaptAppData(input: AppRollInput): AppRollAdapterResult {
       warnings.add(`Conflicting broad-category mappings for car type "${row.Car_Type}".`);
     else mapping.set(row.Car_Type, row.Category);
   }
-  const cars = filterEligibleCars(input.cars, input.disabledAcquiredVia);
+  const cars = filterEligibleCars(input.cars, input.disabledAcquiredVia, input.minCarClass, input.maxCarClass);
+  const races = filterEligibleRaces(input.races, input.disabledTrackTypes, input.disabledTrackSubtypes);
   const records: DomainRecord[] = cars.map(car => ({ kind: 'car', values: carValues(car, mapping, warnings) }));
-  records.push(...input.races.map(race => {
+  records.push(...races.map(race => {
     const marker = 'touge';
     const touge = [race.Name, race.Type, race.Subtype]
       .some(value => String(value ?? '').toLowerCase().includes(marker));

@@ -381,7 +381,8 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: ['specific_car'], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 2, maxLaps: 8, uniqueCombinations: true
+                lockedResults: {}, minLaps: 2, maxLaps: 8, minCarClass: 'D', maxCarClass: 'X',
+                disabledTrackTypes: [], disabledTrackSubtypes: [], uniqueCombinations: true
             },
             seed: 'shared-seed',
             language: 'de',
@@ -405,7 +406,8 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: [], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
+                lockedResults: {}, minLaps: 1, maxLaps: 50, minCarClass: 'D', maxCarClass: 'X',
+                disabledTrackTypes: [], disabledTrackSubtypes: [], uniqueCombinations: true
             },
             seed: 'empty-selection',
             language: 'en'
@@ -425,7 +427,8 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: [], outputCount: 1, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
+                lockedResults: {}, minLaps: 1, maxLaps: 50, minCarClass: 'D', maxCarClass: 'X',
+                disabledTrackTypes: [], disabledTrackSubtypes: [], uniqueCombinations: true
             },
             language: 'en'
         };
@@ -446,7 +449,8 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: ['car_class'], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: false
+                lockedResults: {}, minLaps: 1, maxLaps: 50, minCarClass: 'D', maxCarClass: 'X',
+                disabledTrackTypes: [], disabledTrackSubtypes: [], uniqueCombinations: false
             },
             seed: 'lock-share',
             language: 'en'
@@ -595,7 +599,8 @@ describe('Main Page Component', () => {
             version: 1,
             settings: {
                 activeCategories: ['custom_imported', 'legacy_list'], outputCount: 2, disabledAcquiredVia: [],
-                lockedResults: {}, minLaps: 1, maxLaps: 50, uniqueCombinations: true
+                lockedResults: {}, minLaps: 1, maxLaps: 50, minCarClass: 'D', maxCarClass: 'X',
+                disabledTrackTypes: [], disabledTrackSubtypes: [], uniqueCombinations: true
             },
             language: 'en',
             customCategories: { legacy_list: ['One', 'Two'] },
@@ -615,6 +620,90 @@ describe('Main Page Component', () => {
         ]);
         expect(saved.settings.activeCategories).toContain('custom_imported');
         expect(saved.settings.activeCategories).toContain('legacy_list');
+    });
+
+    it('restricts rolled car classes via min/max class range controls and auto-clamps crossing bounds', async () => {
+        seedStoredSettings({ activeCategories: ['car_class'], outputCount: 6, uniqueCombinations: false });
+        const { container } = render(Page);
+        const minClass = await screen.findByLabelText('Minimum class', {}, { timeout: 8000 }) as HTMLSelectElement;
+        const maxClass = screen.getByLabelText('Maximum class') as HTMLSelectElement;
+        expect(minClass.value).toBe('D');
+        expect(maxClass.value).toBe('X');
+
+        await act(() => fireEvent.change(minClass, { target: { value: 'A' } }));
+        await act(() => fireEvent.change(maxClass, { target: { value: 'A' } }));
+        expect(savedSettings()).toMatchObject({ minCarClass: 'A', maxCarClass: 'A' });
+        const shared = decodeSettingsUrl(window.location.href);
+        expect(shared.ok && shared.value.settings).toMatchObject({ minCarClass: 'A', maxCarClass: 'A' });
+
+        await waitFor(() => {
+            const classHeader = [...container.querySelectorAll('.text-xs.font-bold')]
+                .find(element => element.textContent?.trim() === 'Class');
+            const cells = [...(classHeader?.closest('.bg-neutral-950')?.querySelectorAll('.text-xl') ?? [])];
+            expect(cells).toHaveLength(6);
+            expect(cells.every(cell => cell.textContent?.trim() === 'A')).toBe(true);
+        });
+
+        // Crossing bounds clamps the paired bound automatically
+        await act(() => fireEvent.change(minClass, { target: { value: 'S2' } }));
+        expect(savedSettings()).toMatchObject({ minCarClass: 'S2', maxCarClass: 'S2' });
+        await act(() => fireEvent.change(maxClass, { target: { value: 'C' } }));
+        expect(savedSettings()).toMatchObject({ minCarClass: 'C', maxCarClass: 'C' });
+    });
+
+    it('filters track results via Allowed Track Types checkboxes and All/None actions', async () => {
+        seedStoredSettings({ activeCategories: ['tracktype', 'track'], outputCount: 4, uniqueCombinations: false });
+        const { container } = render(Page);
+        const group = await screen.findByRole('group', { name: 'Allowed Track Types' }, { timeout: 8000 });
+        expect(group).toBeTruthy();
+
+        const disableAllBtn = screen.getByTitle('Disable all track types');
+        await act(() => fireEvent.click(disableAllBtn));
+        const dirtCheckbox = screen.getByRole('checkbox', { name: 'Dirt' }) as HTMLInputElement;
+        expect(dirtCheckbox.checked).toBe(false);
+
+        await act(() => fireEvent.click(dirtCheckbox));
+        expect(dirtCheckbox.checked).toBe(true);
+        expect(savedSettings().disabledTrackTypes).not.toContain('Dirt');
+
+        await waitFor(() => {
+            const typeHeader = [...container.querySelectorAll('.text-xs.font-bold')]
+                .find(element => element.textContent?.trim() === 'Type');
+            const cells = [...(typeHeader?.closest('.bg-neutral-950')?.querySelectorAll('.text-xl') ?? [])];
+            expect(cells).toHaveLength(4);
+            expect(cells.every(cell => cell.textContent?.trim() === 'Dirt')).toBe(true);
+        });
+
+        await act(() => fireEvent.click(screen.getByTitle('Enable all track types')));
+        expect(savedSettings().disabledTrackTypes).toEqual([]);
+    });
+
+    it('filters track results via Allowed Track Subtypes checkboxes and All/None actions', async () => {
+        seedStoredSettings({ activeCategories: ['track_subtype', 'track'], outputCount: 4, uniqueCombinations: false });
+        const { container } = render(Page);
+        const group = await screen.findByRole('group', { name: 'Allowed Track Subtypes' }, { timeout: 8000 });
+        expect(group).toBeTruthy();
+
+        await act(() => fireEvent.click(screen.getByTitle('Disable all track subtypes')));
+        const circuitCheckbox = screen.getByRole('checkbox', { name: 'Circuit' }) as HTMLInputElement;
+        expect(circuitCheckbox.checked).toBe(false);
+
+        await act(() => fireEvent.click(circuitCheckbox));
+        expect(circuitCheckbox.checked).toBe(true);
+        expect(savedSettings().disabledTrackSubtypes).not.toContain('Circuit');
+        const shared = decodeSettingsUrl(window.location.href);
+        expect(shared.ok && shared.value.settings.disabledTrackSubtypes).not.toContain('Circuit');
+
+        await waitFor(() => {
+            const subtypeHeader = [...container.querySelectorAll('.text-xs.font-bold')]
+                .find(element => element.textContent?.trim() === 'Subtype');
+            const cells = [...(subtypeHeader?.closest('.bg-neutral-950')?.querySelectorAll('.text-xl') ?? [])];
+            expect(cells).toHaveLength(4);
+            expect(cells.every(cell => cell.textContent?.trim() === 'Circuit')).toBe(true);
+        });
+
+        await act(() => fireEvent.click(screen.getByTitle('Enable all track subtypes')));
+        expect(savedSettings().disabledTrackSubtypes).toEqual([]);
     });
 
     it('resets settings, custom categories, locks, and storage errors after inline confirmation', async () => {
@@ -646,6 +735,10 @@ describe('Main Page Component', () => {
                 lockedResults: {},
                 minLaps: 1,
                 maxLaps: 50,
+                minCarClass: 'D',
+                maxCarClass: 'X',
+                disabledTrackTypes: [],
+                disabledTrackSubtypes: [],
                 uniqueCombinations: true
             });
             expect(stored.customCategoryDefinitions).toEqual([]);

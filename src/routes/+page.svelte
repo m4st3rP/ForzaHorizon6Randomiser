@@ -8,12 +8,12 @@
     import { CATEGORIES } from '$lib/utils/categories';
     import CategoryControls from '$lib/components/CategoryControls.svelte';
     import ResultCard from '$lib/components/ResultCard.svelte';
-    import { collectAcquisitionSources, deriveOptions, filterCars, parseDisplayOption } from '$lib/utils/options';
+    import { collectAcquisitionSources, collectTrackSubtypes, collectTrackTypes, deriveOptions, filterCars, filterRaces, parseDisplayOption } from '$lib/utils/options';
     import { adaptAppData } from '$lib/domain/adapter';
     import { roll as rollDomain } from '$lib/domain/engine';
     import { writable, get } from 'svelte/store';
     import { createSettingsSession, tryClearSavedSettings, trySaveVersionedSettings, type SettingsSession, type SettingsSource } from '$lib/settings/persistence';
-    import { DEFAULT_ROLL_SETTINGS, SETTINGS_LIMITS, type CustomCategory, type RollSettings, type VersionedSettings } from '$lib/settings/settings';
+    import { CAR_CLASSES, carClassIndex, DEFAULT_ROLL_SETTINGS, isCarClass, SETTINGS_LIMITS, type CarClass, type CustomCategory, type RollSettings, type VersionedSettings } from '$lib/settings/settings';
     import { replaceSettingsUrl } from '$lib/settings/url';
     import CustomCategories from '$lib/components/settings/CustomCategories.svelte';
     import SettingsTransfer from '$lib/components/settings/SettingsTransfer.svelte';
@@ -23,7 +23,9 @@
     const DEFAULT_ACTIVE_CATEGORIES = ['car_class', 'car_type', 'tracktype', 'season', 'time_of_day', 'weather'];
     const settingsStore = writable<RollSettings>({
         activeCategories: [], outputCount: 1, disabledAcquiredVia: [], lockedResults: {},
-        ...DEFAULT_ROLL_SETTINGS
+        ...DEFAULT_ROLL_SETTINGS,
+        disabledTrackTypes: [...DEFAULT_ROLL_SETTINGS.disabledTrackTypes],
+        disabledTrackSubtypes: [...DEFAULT_ROLL_SETTINGS.disabledTrackSubtypes]
     });
     let language: Language = $state('en');
     let cars: Car[] = $state([]);
@@ -61,22 +63,41 @@
 
     // Extracted dynamic options
     let allAcquiredViaMethods: string[] = $state([]);
+    let allTrackTypes: string[] = $state([]);
+    let allTrackSubtypes: string[] = $state([]);
 
     // Base options from simple CSVs
     let baseOptions: Record<string, string[]> = $state({});
 
-    // Filtered cars based on Collection logic
-    let filteredCars = $derived(filterCars(cars, $settingsStore.disabledAcquiredVia || []));
+    // Filtered cars and races based on active filters
+    let filteredCars = $derived(filterCars(
+        cars,
+        $settingsStore.disabledAcquiredVia || [],
+        $settingsStore.minCarClass,
+        $settingsStore.maxCarClass
+    ));
+    let filteredRaces = $derived(filterRaces(
+        races,
+        $settingsStore.disabledTrackTypes || [],
+        $settingsStore.disabledTrackSubtypes || []
+    ));
 
     // Memoize derived option lookups across repeated rolls with unchanged filters
     let cachedOptionsKey = '';
     let cachedOptions: Record<string, DisplayOption[]> = {};
-    function getRollOptions(disabledAcquiredVia: string[]): Record<string, DisplayOption[]> {
-        const key = `${cars.length}|${races.length}|${prStunts.length}|${carTypes.length}|${Object.keys(baseOptions).length}|${disabledAcquiredVia.join('\0')}`;
+    function getRollOptions(
+        disabledAcquiredVia: string[],
+        minCarClass: CarClass,
+        maxCarClass: CarClass,
+        disabledTrackTypes: string[],
+        disabledTrackSubtypes: string[]
+    ): Record<string, DisplayOption[]> {
+        const key = `${cars.length}|${races.length}|${prStunts.length}|${carTypes.length}|${Object.keys(baseOptions).length}|${disabledAcquiredVia.join('\0')}|${minCarClass}|${maxCarClass}|${disabledTrackTypes.join('\0')}|${disabledTrackSubtypes.join('\0')}`;
         if (key !== cachedOptionsKey) {
             cachedOptions = deriveOptions(
-                filterCars(cars, disabledAcquiredVia),
-                races, prStunts, carTypes, baseOptions
+                filterCars(cars, disabledAcquiredVia, minCarClass, maxCarClass),
+                filterRaces(races, disabledTrackTypes, disabledTrackSubtypes),
+                prStunts, carTypes, baseOptions
             );
             cachedOptionsKey = key;
         }
@@ -197,6 +218,8 @@
             }));
 
             allAcquiredViaMethods = collectAcquisitionSources(cars);
+            allTrackTypes = collectTrackTypes(races);
+            allTrackSubtypes = collectTrackSubtypes(races);
 
             // Initialize store if empty
             if (!saved && (!$settingsStore.activeCategories || $settingsStore.activeCategories.length === 0)) {
@@ -252,7 +275,13 @@
                 id: category.id, label: category.label, type: 'dynamic' as const, group: 'Car' as const
             }))
         ];
-        const rollOptions = getRollOptions(settings.disabledAcquiredVia || []);
+        const rollOptions = getRollOptions(
+            settings.disabledAcquiredVia || [],
+            settings.minCarClass,
+            settings.maxCarClass,
+            settings.disabledTrackTypes || [],
+            settings.disabledTrackSubtypes || []
+        );
         const minLaps = settings.minLaps || 1;
         const maxLaps = settings.maxLaps || SETTINGS_LIMITS.laps;
         const rangedBaseOptions = {
@@ -272,6 +301,10 @@
             count: settings.outputCount || 1,
             seed,
             disabledAcquiredVia: settings.disabledAcquiredVia,
+            minCarClass: settings.minCarClass,
+            maxCarClass: settings.maxCarClass,
+            disabledTrackTypes: settings.disabledTrackTypes,
+            disabledTrackSubtypes: settings.disabledTrackSubtypes,
             lockedResults: legacyLocks,
             customCategories: customCategoryDefinitions.map(({ id, values }) => ({ id, values })),
             unique: settings.uniqueCombinations
@@ -467,7 +500,9 @@
             outputCount: 1,
             disabledAcquiredVia: [],
             lockedResults: {},
-            ...DEFAULT_ROLL_SETTINGS
+            ...DEFAULT_ROLL_SETTINGS,
+            disabledTrackTypes: [...DEFAULT_ROLL_SETTINGS.disabledTrackTypes],
+            disabledTrackSubtypes: [...DEFAULT_ROLL_SETTINGS.disabledTrackSubtypes]
         };
         settingsStore.set(defaults);
         settingsReady = true;
@@ -492,6 +527,44 @@
             return;
         }
         settingsStore.set(next);
+    }
+
+    function updateCarClassBound(field: 'minCarClass' | 'maxCarClass', event: Event) {
+        const select = event.currentTarget as HTMLSelectElement;
+        const value = select.value;
+        if (!isCarClass(value)) {
+            select.value = get(settingsStore)[field];
+            return;
+        }
+        settingsStore.update(settings => {
+            let minCarClass: CarClass = field === 'minCarClass' ? value : settings.minCarClass;
+            let maxCarClass: CarClass = field === 'maxCarClass' ? value : settings.maxCarClass;
+            if (carClassIndex(minCarClass) > carClassIndex(maxCarClass)) {
+                if (field === 'minCarClass') maxCarClass = minCarClass;
+                else minCarClass = maxCarClass;
+            }
+            return { ...settings, minCarClass, maxCarClass };
+        });
+    }
+
+    function toggleTrackType(trackType: string) {
+        settingsStore.update(settings => {
+            const current = settings.disabledTrackTypes || [];
+            const disabledTrackTypes = current.includes(trackType)
+                ? current.filter(item => item !== trackType)
+                : [...current, trackType];
+            return { ...settings, disabledTrackTypes };
+        });
+    }
+
+    function toggleTrackSubtype(trackSubtype: string) {
+        settingsStore.update(settings => {
+            const current = settings.disabledTrackSubtypes || [];
+            const disabledTrackSubtypes = current.includes(trackSubtype)
+                ? current.filter(item => item !== trackSubtype)
+                : [...current, trackSubtype];
+            return { ...settings, disabledTrackSubtypes };
+        });
     }
 
     function toggleLock(catId: string) {
@@ -703,6 +776,124 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="bg-neutral-950 p-4 rounded-xl border border-neutral-800 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="text-xs font-semibold uppercase tracking-wider text-neutral-400">{tr('ui.classRange')}</div>
+                                <span class="text-xs text-neutral-400 tabular-nums">{$settingsStore.minCarClass} – {$settingsStore.maxCarClass}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="flex flex-col gap-1 text-sm text-neutral-300">
+                                    {tr('ui.minCarClass')}
+                                    <select
+                                        value={$settingsStore.minCarClass}
+                                        onchange={(event) => updateCarClassBound('minCarClass', event)}
+                                        class="bg-neutral-800 text-white px-2 py-1.5 rounded border border-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus:border-red-500 transition-colors"
+                                    >
+                                        {#each CAR_CLASSES as carClass}
+                                            <option value={carClass}>{carClass}</option>
+                                        {/each}
+                                    </select>
+                                </label>
+                                <label class="flex flex-col gap-1 text-sm text-neutral-300">
+                                    {tr('ui.maxCarClass')}
+                                    <select
+                                        value={$settingsStore.maxCarClass}
+                                        onchange={(event) => updateCarClassBound('maxCarClass', event)}
+                                        class="bg-neutral-800 text-white px-2 py-1.5 rounded border border-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus:border-red-500 transition-colors"
+                                    >
+                                        {#each CAR_CLASSES as carClass}
+                                            <option value={carClass}>{carClass}</option>
+                                        {/each}
+                                    </select>
+                                </label>
+                            </div>
+                            {#if cars.length > 0}
+                                <p class="text-xs text-neutral-500 tabular-nums">{tr('ui.poolIncludes')} {filteredCars.length} / {cars.length} {tr('ui.cars')}.</p>
+                            {/if}
+                        </div>
+                        {#if allTrackTypes.length > 0 || allTrackSubtypes.length > 0}
+                            <div class="bg-neutral-950 p-4 rounded-xl border border-neutral-800 space-y-3">
+                                {#if allTrackTypes.length > 0}
+                                    <div class="space-y-3">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="text-xs font-semibold uppercase tracking-wider text-neutral-400">{tr('ui.allowedTrackTypes')}</div>
+                                            <div class="flex gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    class="text-xs px-2 py-1 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors whitespace-nowrap"
+                                                    onclick={() => { settingsStore.update(s => ({ ...s, disabledTrackTypes: [] })); }}
+                                                    title={tr('ui.enableTrackTypes')}
+                                                >
+                                                    {tr('ui.all')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="text-xs px-2 py-1 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors whitespace-nowrap"
+                                                    onclick={() => { settingsStore.update(s => ({ ...s, disabledTrackTypes: [...allTrackTypes] })); }}
+                                                    title={tr('ui.disableTrackTypes')}
+                                                >
+                                                    {tr('ui.none')}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div role="group" aria-label={tr('ui.allowedTrackTypes')} class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            {#each allTrackTypes as trackType}
+                                                <label class="flex items-center gap-2.5 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {($settingsStore.disabledTrackTypes || []).includes(trackType) ? 'bg-neutral-900/50 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
+                                                    <input
+                                                        type="checkbox"
+                                                        class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-950 shrink-0"
+                                                        checked={!($settingsStore.disabledTrackTypes || []).includes(trackType)}
+                                                        aria-label={translateDataValue('tracktype', trackType, language)}
+                                                        onchange={() => toggleTrackType(trackType)}
+                                                    />
+                                                    <span class="text-sm font-medium leading-tight">{translateDataValue('tracktype', trackType, language)}</span>
+                                                </label>
+                                            {/each}
+                                        </div>
+                                    </div>
+                                {/if}
+                                {#if allTrackSubtypes.length > 0}
+                                    <div class="space-y-3 {allTrackTypes.length > 0 ? 'border-t border-neutral-800 pt-3' : ''}">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="text-xs font-semibold uppercase tracking-wider text-neutral-400">{tr('ui.allowedTrackSubtypes')}</div>
+                                            <div class="flex gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    class="text-xs px-2 py-1 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors whitespace-nowrap"
+                                                    onclick={() => { settingsStore.update(s => ({ ...s, disabledTrackSubtypes: [] })); }}
+                                                    title={tr('ui.enableTrackSubtypes')}
+                                                >
+                                                    {tr('ui.all')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="text-xs px-2 py-1 rounded border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition-colors whitespace-nowrap"
+                                                    onclick={() => { settingsStore.update(s => ({ ...s, disabledTrackSubtypes: [...allTrackSubtypes] })); }}
+                                                    title={tr('ui.disableTrackSubtypes')}
+                                                >
+                                                    {tr('ui.none')}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div role="group" aria-label={tr('ui.allowedTrackSubtypes')} class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            {#each allTrackSubtypes as trackSubtype}
+                                                <label class="flex items-center gap-2.5 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {($settingsStore.disabledTrackSubtypes || []).includes(trackSubtype) ? 'bg-neutral-900/50 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
+                                                    <input
+                                                        type="checkbox"
+                                                        class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-950 shrink-0"
+                                                        checked={!($settingsStore.disabledTrackSubtypes || []).includes(trackSubtype)}
+                                                        aria-label={translateDataValue('track_subtype', trackSubtype, language)}
+                                                        onchange={() => toggleTrackSubtype(trackSubtype)}
+                                                    />
+                                                    <span class="text-sm font-medium leading-tight">{translateDataValue('track_subtype', trackSubtype, language)}</span>
+                                                </label>
+                                            {/each}
+                                        </div>
+                                    </div>
+                                {/if}
+                                <p class="text-xs text-neutral-500 tabular-nums">{tr('ui.poolIncludes')} {filteredRaces.length} / {races.length} {tr('ui.tracks')}.</p>
+                            </div>
+                        {/if}
 
                         <div>
                             <div class="flex items-center justify-between mb-3 border-b border-neutral-800 pb-2">

@@ -1,5 +1,10 @@
 import type { Car, CarType, DisplayOption, PrStunt, Race } from '$lib/types';
+import { filterEligibleCars, filterEligibleRaces } from '$lib/domain/adapter';
 import { decadeForYear } from '$lib/domain/engine';
+import type { CarClass } from '$lib/settings/settings';
+
+const TRACK_TYPE_ORDER = ['Road', 'Dirt', 'Cross Country', 'Street', 'Touge', 'Drag'] as const;
+const TRACK_SUBTYPE_ORDER = ['Circuit', 'Sprint'] as const;
 
 export function parseDisplayOption(value: string): DisplayOption {
     const separator = value.indexOf('||');
@@ -8,12 +13,21 @@ export function parseDisplayOption(value: string): DisplayOption {
         : { value: value.slice(0, separator), details: value.slice(separator + 2) };
 }
 
-export function filterCars(cars: Car[], disabledSources: string[]): Car[] {
-    return cars.filter(car => {
-        if (!car.Collection) return true;
-        const methods = car.Collection.split(',').map(method => method.trim()).filter(Boolean);
-        return methods.length === 0 || methods.some(method => !disabledSources.includes(method));
-    });
+export function filterCars(
+    cars: Car[],
+    disabledSources: string[],
+    minCarClass?: CarClass,
+    maxCarClass?: CarClass
+): Car[] {
+    return filterEligibleCars(cars, disabledSources, minCarClass, maxCarClass);
+}
+
+export function filterRaces(
+    races: Race[],
+    disabledTrackTypes: string[] = [],
+    disabledTrackSubtypes: string[] = []
+): Race[] {
+    return filterEligibleRaces(races, disabledTrackTypes, disabledTrackSubtypes);
 }
 
 export function deriveOptions(
@@ -63,4 +77,28 @@ export function deriveOptions(
 export function collectAcquisitionSources(cars: Car[]): string[] {
     return [...new Set(cars.flatMap(car => car.Collection
         ? car.Collection.split(',').map(method => method.trim()).filter(Boolean) : []))].sort();
+}
+
+export function collectTrackTypes(races: Race[]): string[] {
+    const types = [...new Set(races.map(race => String(race.Type ?? '').trim()).filter(Boolean))];
+    return types.sort((a, b) => {
+        const aIdx = TRACK_TYPE_ORDER.indexOf(a as (typeof TRACK_TYPE_ORDER)[number]);
+        const bIdx = TRACK_TYPE_ORDER.indexOf(b as (typeof TRACK_TYPE_ORDER)[number]);
+        if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+        if (aIdx !== -1) return -1;
+        if (bIdx !== -1) return 1;
+        return a.localeCompare(b);
+    });
+}
+
+export function collectTrackSubtypes(races: Race[]): string[] {
+    const subtypes = [...new Set(races.map(race => String(race.Subtype ?? '').trim()).filter(Boolean))];
+    return subtypes.sort((a, b) => {
+        const aIdx = TRACK_SUBTYPE_ORDER.indexOf(a as (typeof TRACK_SUBTYPE_ORDER)[number]);
+        const bIdx = TRACK_SUBTYPE_ORDER.indexOf(b as (typeof TRACK_SUBTYPE_ORDER)[number]);
+        if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+        if (aIdx !== -1) return -1;
+        if (bIdx !== -1) return 1;
+        return a.localeCompare(b);
+    });
 }

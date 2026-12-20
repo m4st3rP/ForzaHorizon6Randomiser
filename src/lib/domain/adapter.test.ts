@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Car, CarType, PrStunt, Race } from '../types';
 import { roll } from './engine';
-import { adaptAppData, filterEligibleCars, relationForCategory } from './adapter';
+import { adaptAppData, filterEligibleCars, filterEligibleRaces, relationForCategory } from './adapter';
 import { translateDataValue } from '../i18n';
 
 const cars: Car[] = [
@@ -125,5 +125,57 @@ describe('app-data engine adapter', () => {
     });
     expect(adapted.request.categories).toEqual([]);
     expect(adapted.warnings).toContain('Active category "unknown" has no known relationship or option values; it was omitted.');
+  });
+
+  it('filters eligible cars by inclusive lower and upper car class range', () => {
+    expect(filterEligibleCars(cars, [], 'B', 'A')).toEqual([cars[1]]);
+    expect(filterEligibleCars(cars, [], 'A', 'S1')).toEqual([cars[1], cars[2]]);
+    expect(filterEligibleCars(cars, ['Wheelspin'], 'A', 'S1')).toEqual([cars[2]]);
+    const adapted = adaptAppData({
+      cars, races, prStunts: stunts, carTypes,
+      activeCategories: ['car_class', 'manufacturer'],
+      minCarClass: 'A', maxCarClass: 'A',
+      count: 5, seed: 'class-range'
+    });
+    const rolled = roll(adapted.request);
+    expect(rolled.results).toHaveLength(5);
+    expect(rolled.results.every(row => row.car_class === 'A' && row.manufacturer === 'B')).toBe(true);
+  });
+
+  it('filters eligible races by disabledTrackTypes so tracktype, track, and subtype stay compatible', () => {
+    const mixedRaces: Race[] = [
+      { Name: 'City Circuit', Type: 'Road', Subtype: 'Circuit' },
+      { Name: 'Mud Trail', Type: ' Dirt ', Subtype: 'Sprint' },
+      { Name: 'Strip Run', Type: 'Drag', Subtype: 'Sprint' }
+    ];
+    expect(filterEligibleRaces(mixedRaces, ['Road', 'Drag'])).toEqual([mixedRaces[1]]);
+    const adapted = adaptAppData({
+      cars, races: mixedRaces, prStunts: stunts, carTypes,
+      activeCategories: ['tracktype', 'track', 'track_subtype'],
+      disabledTrackTypes: ['Road', 'Drag'],
+      count: 4, seed: 'track-filter'
+    });
+    const rolled = roll(adapted.request);
+    expect(rolled.results).toHaveLength(4);
+    expect(rolled.results.every(row => row.track === 'Mud Trail' && row.tracktype.trim() === 'Dirt')).toBe(true);
+  });
+
+  it('filters eligible races by disabledTrackSubtypes alongside track types', () => {
+    const mixedRaces: Race[] = [
+      { Name: 'City Circuit', Type: 'Road', Subtype: 'Circuit' },
+      { Name: 'Coast Sprint', Type: 'Road', Subtype: ' Sprint ' },
+      { Name: 'Mud Scramble', Type: 'Dirt', Subtype: 'Circuit' }
+    ];
+    expect(filterEligibleRaces(mixedRaces, [], ['Sprint'])).toEqual([mixedRaces[0], mixedRaces[2]]);
+    expect(filterEligibleRaces(mixedRaces, ['Dirt'], ['Sprint'])).toEqual([mixedRaces[0]]);
+    const adapted = adaptAppData({
+      cars, races: mixedRaces, prStunts: stunts, carTypes,
+      activeCategories: ['track', 'tracktype', 'track_subtype'],
+      disabledTrackSubtypes: ['Sprint'],
+      count: 6, seed: 'subtype-filter'
+    });
+    const rolled = roll(adapted.request);
+    expect(rolled.results).toHaveLength(6);
+    expect(rolled.results.every(row => row.track_subtype.trim() === 'Circuit')).toBe(true);
   });
 });

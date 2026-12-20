@@ -8,7 +8,9 @@ const sample: VersionedSettings = {
 	settings: {
 		activeCategories: ['car_class'], outputCount: 2, disabledAcquiredVia: ['DLC'],
 		lockedResults: { car_class: ['S1'] },
-		minLaps: 2, maxLaps: 8, uniqueCombinations: true,
+		minLaps: 2, maxLaps: 8, minCarClass: 'D', maxCarClass: 'X',
+		disabledTrackTypes: [], disabledTrackSubtypes: [],
+		uniqueCombinations: true,
 		locks: { car_class: { 0: 'S1', 1: 'A' } }
 	},
 	seed: 'abc-123',
@@ -41,6 +43,60 @@ describe('settings foundation', () => {
 			...sample,
 			settings: { ...sample.settings, uniqueCombinations: 'yes' }
 		}).ok).toBe(false);
+	});
+	it('validates car class bounds, disabledTrackTypes, and disabledTrackSubtypes and defaults them when omitted', () => {
+		expect(validateSettings({
+			...sample,
+			settings: {
+				...sample.settings,
+				minCarClass: 'B',
+				maxCarClass: 'S1',
+				disabledTrackTypes: ['Drag', 'Cross Country'],
+				disabledTrackSubtypes: ['Sprint']
+			}
+		})).toMatchObject({
+			ok: true,
+			value: {
+				settings: {
+					minCarClass: 'B',
+					maxCarClass: 'S1',
+					disabledTrackTypes: ['Drag', 'Cross Country'],
+					disabledTrackSubtypes: ['Sprint']
+				}
+			}
+		});
+		expect(validateSettings({
+			...sample,
+			settings: { ...sample.settings, minCarClass: 'S1', maxCarClass: 'B' }
+		})).toMatchObject({ ok: false, errors: [expect.stringContaining('must not exceed')] });
+		expect(validateSettings({
+			...sample,
+			settings: { ...sample.settings, minCarClass: 'Z' }
+		}).ok).toBe(false);
+		expect(validateSettings({
+			...sample,
+			settings: { ...sample.settings, disabledTrackTypes: Array(SETTINGS_LIMITS.disabledTrackTypes + 1).fill('Road') }
+		}).ok).toBe(false);
+		expect(validateSettings({
+			...sample,
+			settings: { ...sample.settings, disabledTrackSubtypes: Array(SETTINGS_LIMITS.disabledTrackSubtypes + 1).fill('Circuit') }
+		}).ok).toBe(false);
+		const withoutNewFields = {
+			...sample,
+			settings: {
+				activeCategories: sample.settings.activeCategories,
+				outputCount: sample.settings.outputCount,
+				disabledAcquiredVia: sample.settings.disabledAcquiredVia,
+				lockedResults: sample.settings.lockedResults,
+				minLaps: 2,
+				maxLaps: 8,
+				uniqueCombinations: true
+			}
+		};
+		expect(validateSettings(withoutNewFields)).toMatchObject({
+			ok: true,
+			value: { settings: { minCarClass: 'D', maxCarClass: 'X', disabledTrackTypes: [], disabledTrackSubtypes: [] } }
+		});
 	});
 	it('bounds output, laps, arrays, values and seed length', () => {
 		expect(validateSettings({

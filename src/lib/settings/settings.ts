@@ -1,10 +1,28 @@
 import type { RandomizerSettings } from '$lib/types';
 import { CATEGORIES } from '$lib/utils/categories';
 
+export const CAR_CLASSES = ['D', 'C', 'B', 'A', 'S1', 'S2', 'R', 'X'] as const;
+export type CarClass = (typeof CAR_CLASSES)[number];
+
+export function isCarClass(value: unknown): value is CarClass {
+	return typeof value === 'string' && (CAR_CLASSES as readonly string[]).includes(value);
+}
+
+export function carClassIndex(value: CarClass): number {
+	return CAR_CLASSES.indexOf(value);
+}
+
 export interface RollSettings extends RandomizerSettings {
 	/** Inclusive bounds for the `laps` category. */
 	minLaps: number;
 	maxLaps: number;
+	/** Inclusive lower and upper bounds for car class filtering. */
+	minCarClass: CarClass;
+	maxCarClass: CarClass;
+	/** Excluded race track types (empty array allows all track types). */
+	disabledTrackTypes: string[];
+	/** Excluded race track subtypes (empty array allows all track subtypes). */
+	disabledTrackSubtypes: string[];
 	/** Require unique complete combinations across output positions. */
 	uniqueCombinations: boolean;
 	/** Engine format: category ID -> output position -> stable selected value. */
@@ -26,6 +44,8 @@ export const SETTINGS_LIMITS = {
 	valueLength: 256,
 	activeCategories: 128,
 	disabledAcquiredVia: 128,
+	disabledTrackTypes: 64,
+	disabledTrackSubtypes: 64,
 	lockedCategories: 128,
 	customCategories: 64,
 	valuesPerCustomCategory: 256,
@@ -33,9 +53,16 @@ export const SETTINGS_LIMITS = {
 } as const;
 export type SettingsLanguage = 'en' | 'de';
 
-export const DEFAULT_ROLL_SETTINGS: Pick<RollSettings, 'minLaps' | 'maxLaps' | 'uniqueCombinations'> = {
+export const DEFAULT_ROLL_SETTINGS: Pick<
+	RollSettings,
+	'minLaps' | 'maxLaps' | 'minCarClass' | 'maxCarClass' | 'disabledTrackTypes' | 'disabledTrackSubtypes' | 'uniqueCombinations'
+> = {
 	minLaps: 1,
 	maxLaps: 50,
+	minCarClass: CAR_CLASSES[0],
+	maxCarClass: CAR_CLASSES[CAR_CLASSES.length - 1],
+	disabledTrackTypes: [],
+	disabledTrackSubtypes: [],
 	uniqueCombinations: true
 };
 
@@ -94,6 +121,23 @@ export function validateSettings(input: unknown): SettingsValidation {
 		if (settings.minLaps !== undefined && settings.maxLaps !== undefined &&
 			(settings.minLaps as number) > (settings.maxLaps as number))
 			errors.push('settings.minLaps must not exceed settings.maxLaps');
+		if (settings.minCarClass !== undefined && !isCarClass(settings.minCarClass))
+			errors.push(`settings.minCarClass must be one of: ${CAR_CLASSES.join(', ')}`);
+		if (settings.maxCarClass !== undefined && !isCarClass(settings.maxCarClass))
+			errors.push(`settings.maxCarClass must be one of: ${CAR_CLASSES.join(', ')}`);
+		if ((settings.minCarClass === undefined || isCarClass(settings.minCarClass)) &&
+			(settings.maxCarClass === undefined || isCarClass(settings.maxCarClass))) {
+			const resolvedMin = (settings.minCarClass as CarClass | undefined) ?? DEFAULT_ROLL_SETTINGS.minCarClass;
+			const resolvedMax = (settings.maxCarClass as CarClass | undefined) ?? DEFAULT_ROLL_SETTINGS.maxCarClass;
+			if (carClassIndex(resolvedMin) > carClassIndex(resolvedMax))
+				errors.push('settings.minCarClass must not exceed settings.maxCarClass');
+		}
+		if (settings.disabledTrackTypes !== undefined &&
+			!boundedStringArray(settings.disabledTrackTypes, SETTINGS_LIMITS.disabledTrackTypes, SETTINGS_LIMITS.valueLength))
+			errors.push(`settings.disabledTrackTypes must contain at most ${SETTINGS_LIMITS.disabledTrackTypes} values of at most ${SETTINGS_LIMITS.valueLength} characters`);
+		if (settings.disabledTrackSubtypes !== undefined &&
+			!boundedStringArray(settings.disabledTrackSubtypes, SETTINGS_LIMITS.disabledTrackSubtypes, SETTINGS_LIMITS.valueLength))
+			errors.push(`settings.disabledTrackSubtypes must contain at most ${SETTINGS_LIMITS.disabledTrackSubtypes} values of at most ${SETTINGS_LIMITS.valueLength} characters`);
 		if (settings.uniqueCombinations !== undefined && typeof settings.uniqueCombinations !== 'boolean')
 			errors.push('settings.uniqueCombinations must be a boolean');
 		if (settings.locks !== undefined &&
@@ -167,6 +211,10 @@ export function validateSettings(input: unknown): SettingsValidation {
 					.map(([key, values]) => [key, [...values]])),
 				minLaps: raw.minLaps as number ?? DEFAULT_ROLL_SETTINGS.minLaps,
 				maxLaps: raw.maxLaps as number ?? DEFAULT_ROLL_SETTINGS.maxLaps,
+				minCarClass: (raw.minCarClass as CarClass | undefined) ?? DEFAULT_ROLL_SETTINGS.minCarClass,
+				maxCarClass: (raw.maxCarClass as CarClass | undefined) ?? DEFAULT_ROLL_SETTINGS.maxCarClass,
+				disabledTrackTypes: raw.disabledTrackTypes !== undefined ? [...raw.disabledTrackTypes as string[]] : [],
+				disabledTrackSubtypes: raw.disabledTrackSubtypes !== undefined ? [...raw.disabledTrackSubtypes as string[]] : [],
 				uniqueCombinations: raw.uniqueCombinations as boolean ?? DEFAULT_ROLL_SETTINGS.uniqueCombinations,
 				...(raw.locks !== undefined ? {
 					locks: Object.fromEntries(Object.entries(raw.locks as Record<string, Record<string, string>>)
@@ -199,6 +247,10 @@ export function migrateRandomizerSettings(input: unknown): SettingsValidation {
 			lockedResults: input.lockedResults,
 			...(input.minLaps !== undefined ? { minLaps: input.minLaps } : {}),
 			...(input.maxLaps !== undefined ? { maxLaps: input.maxLaps } : {}),
+			...(input.minCarClass !== undefined ? { minCarClass: input.minCarClass } : {}),
+			...(input.maxCarClass !== undefined ? { maxCarClass: input.maxCarClass } : {}),
+			...(input.disabledTrackTypes !== undefined ? { disabledTrackTypes: input.disabledTrackTypes } : {}),
+			...(input.disabledTrackSubtypes !== undefined ? { disabledTrackSubtypes: input.disabledTrackSubtypes } : {}),
 			...(input.uniqueCombinations !== undefined ? { uniqueCombinations: input.uniqueCombinations } : {}),
 			...(input.locks !== undefined ? { locks: input.locks } : {})
 		},

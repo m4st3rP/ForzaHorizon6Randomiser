@@ -8,7 +8,9 @@ const sample: VersionedSettings = {
 	version: 1,
 	settings: {
 		activeCategories: ['cars'], outputCount: 2, disabledAcquiredVia: [], lockedResults: {},
-		minLaps: 1, maxLaps: 50, uniqueCombinations: true
+		minLaps: 1, maxLaps: 50, minCarClass: 'D', maxCarClass: 'X',
+		disabledTrackTypes: [], disabledTrackSubtypes: [],
+		uniqueCombinations: true
 	},
 	language: 'en',
 	customCategories: { favorites: ['one'] }
