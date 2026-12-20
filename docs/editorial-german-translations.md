@@ -66,20 +66,18 @@ are legacy entries and may not occur in the current mapping.
 |---|---|
 | Buggies | Buggys |
 | Muscle | Muscle-Cars |
+| Track & Race | Strecke & Rennen |
 | Track Toys | Rennstreckenautos |
 | Rally | Rallye |
 | Sports Cars | Sportwagen |
+| Classics & Curiosities | Klassiker & Kuriositäten |
 | Fun Stuff | Spaßfahrzeuge |
 | GT | GT-Wagen |
 | Hot Hatch | Kompaktsportler |
 | Supercars | Supersportwagen |
 | Saloons | Limousinen |
+| Offroad & Utility | Offroad & Nutzfahrzeuge |
 | Offroad | Geländewagen |
-
-The current mapping also uses `Track & Race`, `Offroad & Utility` and
-`Classics & Curiosities`, but the translation table has no German entries for
-those three labels. They therefore fall back to English; they are not
-editorial translations to review yet.
 
 ## Horizon Special themes
 
@@ -116,16 +114,14 @@ editorial translations to review yet.
 
 | English original | German display | Context |
 |---|---|---|
-| Drag | Beschleunigungsrennen | Race type |
-| Circuit | Rundkurs | Race / track subtype |
 | Speed | Geschwindigkeit | PR-stunt type |
 | Jump | Sprung | PR-stunt type |
 
 The screenshots show the race-group names `Streckenrennen`, `Dirt-Rennen`,
-`Querfeldeinrennen` and `Straßenrennen`; the exact standalone type/subtype
-wording is not shown in every context. The named PR-stunt types are supported
-by the documented official web sources, but their exact in-game labels are not
-shown in the supplied screenshots.
+`Querfeldeinrennen` and `Straßenrennen`, and the owner confirmed `Drag` →
+`Drag-Rennen` and `Circuit` → `Rundkurs`. The named PR-stunt types are
+supported by the documented official web sources, but their exact in-game
+labels are not shown in the supplied screenshots.
 
 ## Inferred race names
 
@@ -199,18 +195,25 @@ The supplied rarity-filter screenshot shows `Gewöhnlich`, `Selten`, `Episch`,
 `Legendär`, `Scheunenfund` and `Schatzauto`; these are no longer listed as
 unverified editorial translations.
 
-## Horizon Play and collection
+## Horizon Play, collection and add-ons
+
+The owner confirmed `Spec Racing` → `Talentrennen`, `The Eliminator` →
+`Der Eliminator`, `Touge Showdown` → `Touge-Showdown`, `Custom Racing` →
+`Individuelles Rennen`, and `Custom Drift` → `Individueller Drift`, and
+removed `Series Champions Leaderboards` from the randomiser pool. Official
+German Xbox / Microsoft Store / Steam listings verify `Car Pass` → `Autopass`,
+`Welcome Pack` → `Willkommenspaket`, `Time Attack Car Pack` →
+`Time-Attack-Autopaket`, and `Italian Passion Car Pack` →
+`Italienische-Leidenschaft-Autopaket`. The remaining editorial entries are:
 
 | English original | German display | Context |
 |---|---|---|
-| Touge Showdown | Touge-Duell | Horizon Play |
-| Custom Racing | Benutzerdefiniertes Rennen | Horizon Play |
-| Custom Drift | Benutzerdefiniertes Driften | Horizon Play |
-| Series Champions Leaderboards | Serienmeister-Bestenlisten | Horizon Play |
 | Loyalty | Treuebonus | Collection source |
 | Seasonal | Saisonbelohnung | Collection source; editorial description, not a guarantee of current availability |
 | Autoshow DLC | Autoshow-DLC | Collection source |
-| Random | Zufällig | Horizon class / drivetrain |
+| Preorder Bonus | Vorbestellerbonus | Add-on |
+| Partnership DLC | Partnerschafts-DLC | Add-on |
+| Random | Zufällig | Horizon track type / class / drivetrain |
 | On | Ein | Collisions |
 | Off | Aus | Collisions |
 
@@ -239,6 +242,7 @@ are not claimed to be official Forza labels.
 | New Zealand | Neuseeland | Country |
 | Argentina | Argentinien | Country |
 | Brazil | Brasilien | Country |
+| Croatia | Kroatien | Country |
 | Denmark | Dänemark | Country |
 | Finland | Finnland | Country |
 | India | Indien | Country |

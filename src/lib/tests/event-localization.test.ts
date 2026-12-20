@@ -8,6 +8,8 @@ import { loadCsv } from '../utils/csv';
 import { adaptAppData } from '../domain/adapter';
 import { roll } from '../domain/engine';
 
+import MarqueeText from '../components/MarqueeText.svelte';
+
 describe('German event result display', () => {
     afterEach(() => vi.unstubAllGlobals());
 
@@ -99,5 +101,57 @@ describe('German event result display', () => {
         expect(screen.getByText('Strecke & Rennen')).toBeTruthy();
         expect(screen.getByText('Klassische Racer, Extreme-Track-Toys')).toBeTruthy();
         expect(result.results[0].details).toBe('Classic Racers, Extreme Track Toys');
+    });
+
+    it('translates both Collection and Add-Ons labels and values in German car details', () => {
+        const result: CategoryResult = {
+            categoryId: 'specific_car',
+            label: 'Car',
+            group: 'Car',
+            results: [{
+                value: '2025 Ferrari F80',
+                details: 'Collection: Autoshow DLC | Add-Ons: Italian Passion Car Pack, Car Pass'
+            }]
+        };
+        render(ResultCard, { result, locked: false, ontogglelock: () => {}, language: 'de' });
+        expect(
+            screen.getByText('Sammlung: Autoshow-DLC | Erweiterungen: Italienische-Leidenschaft-Autopaket, Autopass')
+        ).toBeTruthy();
+    });
+
+    it('excludes Series Champions Leaderboards from bundled Horizon Play types', () => {
+        const csv = readFileSync(join(process.cwd(), 'static/data/horizon_play_type.csv'), 'utf8');
+        expect(csv).not.toContain('Series Champions Leaderboards');
+        expect(csv).toContain('Custom Racing');
+        expect(csv).toContain('Custom Drift');
+    });
+
+    it('activates left-to-right marquee only when label text overflows its container', async () => {
+        let resizeCallback: (() => void) | undefined;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(cb: () => void) { resizeCallback = cb; }
+            observe() {}
+            disconnect() {}
+        });
+
+        const { container } = render(MarqueeText, { text: 'Querfeldeinrennen' });
+        const viewport = container.querySelector('.marquee-viewport') as HTMLElement;
+        const innerText = container.querySelector('.marquee-viewport span span span') as HTMLElement;
+
+        Object.defineProperty(viewport, 'clientWidth', { value: 200, configurable: true });
+        Object.defineProperty(innerText, 'scrollWidth', { value: 120, configurable: true });
+        resizeCallback?.();
+        await Promise.resolve();
+        expect(viewport.dataset.overflowing).toBe('false');
+        expect(container.querySelector('.marquee-track')).toBeNull();
+
+        Object.defineProperty(viewport, 'clientWidth', { value: 90, configurable: true });
+        Object.defineProperty(innerText, 'scrollWidth', { value: 160, configurable: true });
+        resizeCallback?.();
+        await Promise.resolve();
+        expect(viewport.dataset.overflowing).toBe('true');
+        expect(viewport.getAttribute('title')).toBe('Querfeldeinrennen');
+        expect(container.querySelector('.marquee-track')).not.toBeNull();
+        expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('Querfeldeinrennen');
     });
 });

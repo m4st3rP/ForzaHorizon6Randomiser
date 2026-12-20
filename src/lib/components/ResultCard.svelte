@@ -21,17 +21,21 @@
         const displayDetails = result.categoryId === 'pr_stunt_name'
             ? details.split(' / ').map(type => translateDataValue('pr_stunt_type', type.trim(), language)).join(' / ')
             : details;
-        const labeledDetails = displayDetails
-            .replace(/^Collection:/, `${t('ui.collection', language)}:`)
-            .replace(/^Add-Ons:/, `${t('ui.addOns', language)}:`);
-        return labeledDetails.split(' | ').map(part => {
+        const collectionLabel = t('ui.collection', language);
+        const addOnsLabel = t('ui.addOns', language);
+        return displayDetails.split(' | ').map(part => {
             const separator = part.indexOf(':');
             if (separator < 0) return part;
-            const label = part.slice(0, separator);
+            const rawLabel = part.slice(0, separator).trim();
             const value = part.slice(separator + 1).trim();
-            if (label === t('ui.collection', language)) {
-                return `${label}: ${value.split(',').map(item =>
+            if (rawLabel === 'Collection' || rawLabel === collectionLabel) {
+                return `${collectionLabel}: ${value.split(',').map(item =>
                     translateDataValue('collection', item.trim(), language)
+                ).join(', ')}`;
+            }
+            if (rawLabel === 'Add-Ons' || rawLabel === addOnsLabel) {
+                return `${addOnsLabel}: ${value.split(',').map(item =>
+                    translateDataValue('add_ons', item.trim(), language)
                 ).join(', ')}`;
             }
             return part;

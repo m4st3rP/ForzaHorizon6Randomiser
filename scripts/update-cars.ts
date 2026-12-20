@@ -50,12 +50,12 @@ export function getExistingCarCount(csv: string): number {
 }
 
 /** Stage both files before replacing either, and restore originals if a replacement fails. */
-export function writeOutputs(directory: string, csv: string, sourceDate: string): void {
+export function writeOutputs(directory: string, csv: string, nextDate = ''): void {
 	const csvPath = path.join(directory, 'cars.csv');
 	const datePath = path.join(directory, 'data_date.txt');
 	const oldCsv = fs.readFileSync(csvPath, 'utf8');
 	const oldDate = fs.readFileSync(datePath, 'utf8').trim();
-	const date = csv === oldCsv ? oldDate : sourceDate || new Date().toISOString().slice(0, 10);
+	const date = nextDate.trim() || new Date().toISOString().slice(0, 10);
 	if (csv === oldCsv && date === oldDate) return;
 	const staged = [csvPath, datePath].map((target, i) => {
 		const temp = `${target}.${process.pid}.tmp`;
@@ -73,16 +73,28 @@ export function writeOutputs(directory: string, csv: string, sourceDate: string)
 	}
 }
 
-export async function updateCars(fetcher: typeof fetch = fetch, directory = path.resolve('static/data')): Promise<void> {
+export async function updateCars(
+	fetcher: typeof fetch = fetch,
+	directory = path.resolve('static/data'),
+	runDate = new Date().toISOString().slice(0, 10)
+): Promise<void> {
 	const existingCsv = fs.readFileSync(path.join(directory, 'cars.csv'), 'utf8');
 	const existingCount = getExistingCarCount(existingCsv);
 	const response = await fetcher(SOURCE_URL);
 	if (!response.ok) throw new Error(`Car data request failed: HTTP ${response.status}`);
-	const { csv, date } = parseCars(await response.text(), existingCount);
-	writeOutputs(directory, csv, date);
+	const { csv } = parseCars(await response.text(), existingCount);
+	writeOutputs(directory, csv, runDate);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const scriptPath = fileURLToPath(import.meta.url);
+const isDirectExecution = Boolean(
+	process.argv[1] &&
+		(path.resolve(process.argv[1]) === scriptPath ||
+			(/vite-node/.test(path.basename(process.argv[1])) &&
+				process.argv.slice(2).some((arg) => !arg.startsWith('-') && path.resolve(arg) === scriptPath)))
+);
+
+if (isDirectExecution) {
 	updateCars(fetch, process.env.CARS_DATA_DIR ? path.resolve(process.env.CARS_DATA_DIR) : path.resolve('static/data'))
 		.then(() => console.log('Car data validated and updated.')).catch((error: unknown) => {
 		console.error('Error updating cars:', error);

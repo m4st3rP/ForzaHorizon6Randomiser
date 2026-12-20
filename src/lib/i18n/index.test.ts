@@ -7,6 +7,10 @@ describe('localisation foundation', () => {
 	it('translates stable UI keys and falls back to English or the key', () => {
 		expect(t('ui.settings', 'de')).toBe('Einstellungen');
 		expect(t('ui.settings', 'en')).toBe('Settings');
+		expect(t('ui.dataDate', 'en')).toBe('Car Data Date');
+		expect(t('ui.dataDate', 'de')).toBe('Autodatenstand');
+		expect(t('ui.shareUrl', 'en')).toBe('Share URL');
+		expect(t('ui.shareUrl', 'de')).toBe('Freigabelink');
 		expect(t('ui.notYetTranslated', 'de')).toBe('ui.notYetTranslated');
 	});
 
@@ -39,16 +43,26 @@ describe('localisation foundation', () => {
 			['car_class', 'R', 'R'],
 			['tracktype', 'Cross-Country', 'Querfeldeinrennen'],
 			['track_subtype', 'Circuit', 'Rundkurs'],
-			['race_type', 'Drag', 'Beschleunigungsrennen'],
+			['race_type', 'Drag', 'Drag-Rennen'],
 			['race_subtype', 'Sprint', 'Sprint'],
 			['pr_stunt_type', 'Speed Trap', 'Blitzer'],
 			['horizon_play_type', 'Hide & Seek', 'Versteckspiel'],
+			['horizon_play_type', 'The Eliminator', 'Der Eliminator'],
+			['horizon_play_type', 'Touge Showdown', 'Touge-Showdown'],
+			['horizon_play_type', 'Custom Racing', 'Individuelles Rennen'],
+			['horizon_play_type', 'Custom Drift', 'Individueller Drift'],
 			['horizon_track_type', 'Dirt', 'Dirt-Rennen'],
+			['horizon_track_type', 'Random', 'Zufällig'],
 			['horizon_class', 'Random', 'Zufällig'],
 			['horizon_drivetrain', 'Random', 'Zufällig'],
 			['horizon_collisions', 'Off', 'Aus'],
 			['countries', 'Germany', 'Deutschland'],
+			['countries', 'Croatia', 'Kroatien'],
 			['collection', 'Autoshow, Wheelspin', 'Autoshow, Wheelspin'],
+			['add_ons', 'Car Pass', 'Autopass'],
+			['add_ons', 'Welcome Pack', 'Willkommenspaket'],
+			['add_ons', 'Time Attack Car Pack', 'Time-Attack-Autopaket'],
+			['add_ons', 'Italian Passion Car Pack', 'Italienische-Leidenschaft-Autopaket'],
 			['car_value', 'Cheap', 'Günstig'],
 			['track', 'Stadium Cross-Country Circuit', 'Stadion-Querfeldeinstrecke'],
 			['track', 'Legend Island Cross-Country Circuit', 'Legend-Island-Querfeldeinstrecke'],
@@ -107,7 +121,7 @@ describe('localisation foundation', () => {
 		const paddedSubtype = ' Circuit';
 		expect(translateDataValue('tracktype', paddedType, 'de')).toBe('Querfeldeinrennen');
 		expect(translateDataValue('tracktype', ' Road', 'de')).toBe('Streckenrennen');
-		expect(translateDataValue('tracktype', ' Drag', 'de')).toBe('Beschleunigungsrennen');
+		expect(translateDataValue('tracktype', ' Drag', 'de')).toBe('Drag-Rennen');
 		expect(translateDataValue('track_subtype', paddedSubtype, 'de')).toBe('Rundkurs');
 		expect(translateDataValue('track', 'Shirakawa Circuit', 'de')).toBe('Shirakawa-Rundkurs');
 		expect(translateDataValue('track', 'Airfield Trail', 'de')).toBe('Flugplatz-Strecke');

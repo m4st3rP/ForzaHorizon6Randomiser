@@ -36,7 +36,7 @@ jobs:
         run: pnpm exec vitest run src/lib/tests/update-cars.test.ts
       - name: Fetch and validate car data
         run: pnpm run update-cars
-      - name: Commit meaningful data changes
+      - name: Commit car data updates
         id: commit
         shell: bash
         run: |
@@ -45,7 +45,12 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update car data"
+          if git diff --cached --quiet -- static/data/cars.csv; then
+            commit_message="Update car data date"
+          else
+            commit_message="Update car data"
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "$commit_message"
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 

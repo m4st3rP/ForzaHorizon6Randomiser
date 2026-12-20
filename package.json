@@ -14,7 +14,7 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
-		"update-cars": "vite-node scripts/update-cars.ts"
+		"update-cars": "vite-node --script scripts/update-cars.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.60.0",

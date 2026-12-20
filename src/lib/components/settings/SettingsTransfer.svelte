@@ -60,6 +60,6 @@
 		{/if}
 		<button type="button" class={buttonClass} onclick={createShareUrl}>{t('ui.createShareUrl', language)}</button>
 	</div>
-	{#if shareUrl}<input readonly aria-label="Share URL" value={shareUrl} class={inputClass} />{/if}
+	{#if shareUrl}<input readonly aria-label={t('ui.shareUrl', language)} value={shareUrl} class={inputClass} />{/if}
 	<p role="status" class="text-sm text-neutral-300">{message}</p>
 </section>

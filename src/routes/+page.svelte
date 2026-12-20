@@ -7,6 +7,7 @@
     import { generateSeed } from '$lib/utils/selector';
     import { CATEGORIES } from '$lib/utils/categories';
     import CategoryControls from '$lib/components/CategoryControls.svelte';
+    import MarqueeText from '$lib/components/MarqueeText.svelte';
     import ResultCard from '$lib/components/ResultCard.svelte';
     import { collectAcquisitionSources, collectTrackSubtypes, collectTrackTypes, deriveOptions, filterCars, filterRaces, parseDisplayOption } from '$lib/utils/options';
     import { adaptAppData } from '$lib/domain/adapter';
@@ -229,7 +230,7 @@
 
             try {
                 const dateRes = await fetch(`${base}/data/data_date.txt`);
-                if (dateRes.ok) dataDate = await dateRes.text();
+                if (dateRes.ok) dataDate = (await dateRes.text()).trim();
             } catch (e) {
                 console.error('Failed to load data date', e);
             }
@@ -838,7 +839,7 @@
                                         </div>
                                         <div role="group" aria-label={tr('ui.allowedTrackTypes')} class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             {#each allTrackTypes as trackType}
-                                                <label class="flex items-center gap-2.5 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {($settingsStore.disabledTrackTypes || []).includes(trackType) ? 'bg-neutral-900/50 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
+                                                <label class="group flex min-w-0 overflow-hidden items-center gap-2.5 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {($settingsStore.disabledTrackTypes || []).includes(trackType) ? 'bg-neutral-900/50 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
                                                     <input
                                                         type="checkbox"
                                                         class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-950 shrink-0"
@@ -846,7 +847,7 @@
                                                         aria-label={translateDataValue('tracktype', trackType, language)}
                                                         onchange={() => toggleTrackType(trackType)}
                                                     />
-                                                    <span class="text-sm font-medium leading-tight">{translateDataValue('tracktype', trackType, language)}</span>
+                                                    <MarqueeText text={translateDataValue('tracktype', trackType, language)} class="text-sm font-medium leading-tight" />
                                                 </label>
                                             {/each}
                                         </div>
@@ -877,7 +878,7 @@
                                         </div>
                                         <div role="group" aria-label={tr('ui.allowedTrackSubtypes')} class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             {#each allTrackSubtypes as trackSubtype}
-                                                <label class="flex items-center gap-2.5 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {($settingsStore.disabledTrackSubtypes || []).includes(trackSubtype) ? 'bg-neutral-900/50 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
+                                                <label class="group flex min-w-0 overflow-hidden items-center gap-2.5 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {($settingsStore.disabledTrackSubtypes || []).includes(trackSubtype) ? 'bg-neutral-900/50 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
                                                     <input
                                                         type="checkbox"
                                                         class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-950 shrink-0"
@@ -885,7 +886,7 @@
                                                         aria-label={translateDataValue('track_subtype', trackSubtype, language)}
                                                         onchange={() => toggleTrackSubtype(trackSubtype)}
                                                     />
-                                                    <span class="text-sm font-medium leading-tight">{translateDataValue('track_subtype', trackSubtype, language)}</span>
+                                                    <MarqueeText text={translateDataValue('track_subtype', trackSubtype, language)} class="text-sm font-medium leading-tight" />
                                                 </label>
                                             {/each}
                                         </div>
@@ -1034,15 +1035,15 @@
                                 <div role="group" aria-label={tr('ui.allowSources')} class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-2 custom-scrollbar">
                                     {#each allAcquiredViaMethods as method}
                                         {@const isDisabled = ($settingsStore.disabledAcquiredVia || []).includes(method)}
-                                        <label class="flex items-center gap-3 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {isDisabled ? 'bg-neutral-950 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
+                                        <label class="group flex min-w-0 overflow-hidden items-center gap-3 p-2 rounded-lg border hover:border-neutral-600 cursor-pointer transition-colors {isDisabled ? 'bg-neutral-950 border-neutral-800 text-neutral-500' : 'bg-red-500/10 border-red-500/30 text-red-400'}">
                                             <input 
                                                 type="checkbox" 
-                                                class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-900"
+                                                class="accent-red-500 w-4 h-4 rounded border-neutral-700 bg-neutral-900 focus:ring-red-500 focus:ring-offset-neutral-900 shrink-0"
                                                 checked={!isDisabled}
                                                 aria-label={translateDataValue('collection', method, language)}
                                                 onchange={() => toggleAcquiredVia(method)}
                                             />
-                                            <span class="text-sm font-medium break-words">{translateDataValue('collection', method, language)}</span>
+                                            <MarqueeText text={translateDataValue('collection', method, language)} class="text-sm font-medium leading-tight" />
                                         </label>
                                     {/each}
                                 </div>

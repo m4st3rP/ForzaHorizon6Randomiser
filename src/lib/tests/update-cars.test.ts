@@ -64,7 +64,7 @@ describe('car updater', () => {
 			globalThis.fetch = async () => new Response(fs.readFileSync(process.env.CARS_FIXTURE_FILE, 'utf8'));
 		`);
 		const beforeCars = fs.readFileSync(path.join(folder, 'cars.csv'), 'utf8');
-		const beforeDate = fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8');
+		const today = new Date().toISOString().slice(0, 10);
 		const repo = path.resolve('.');
 		let runner = 'pnpm';
 		try {
@@ -85,16 +85,20 @@ describe('car updater', () => {
 			stdio: 'pipe'
 		});
 		expect(fs.readFileSync(path.join(folder, 'cars.csv'), 'utf8')).toBe(beforeCars);
-		expect(fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8')).toBe(beforeDate);
+		expect(fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8')).toBe(today);
 	});
 
-	it('does not make a date-only change for unchanged data without a source date', () => {
+	it('updates data_date.txt even when car data is unchanged and skips rewriting when already current', () => {
 		const folder = files();
 		fs.writeFileSync(path.join(folder, 'cars.csv'), 'same');
 		fs.writeFileSync(path.join(folder, 'data_date.txt'), '2026-01-01');
-		const time = vi.spyOn(Date.prototype, 'toISOString');
+		const today = new Date().toISOString().slice(0, 10);
 		writeOutputs(folder, 'same', '');
-		expect(fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8')).toBe('2026-01-01');
-		expect(time).not.toHaveBeenCalled();
+		expect(fs.readFileSync(path.join(folder, 'data_date.txt'), 'utf8')).toBe(today);
+
+		const rename = vi.spyOn(fs, 'renameSync');
+		writeOutputs(folder, 'same', today);
+		expect(rename).not.toHaveBeenCalled();
+		rename.mockRestore();
 	});
 });

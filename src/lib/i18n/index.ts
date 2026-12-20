@@ -60,7 +60,7 @@ const translations = {
 		'ui.officialCarList': 'Official Forza FH6 Car List',
 		'ui.outOfDate': 'If the car data is out of date, please',
 		'ui.createIssue': 'create an issue on GitHub',
-		'ui.dataDate': 'Data Date',
+		'ui.dataDate': 'Car Data Date',
 		'ui.collection': 'Collection',
 		'ui.addOns': 'Add-Ons',
 		'ui.lockCategory': 'Lock Category',
@@ -102,6 +102,7 @@ const translations = {
 		'ui.exportJson': 'Export JSON',
 		'ui.importJson': 'Validate and import JSON',
 		'ui.createShareUrl': 'Create share URL',
+		'ui.shareUrl': 'Share URL',
 		'ui.exported': 'Settings exported.',
 		'ui.imported': 'Settings imported and applied.',
 		'ui.confirmImport': 'Import validated settings? This replaces the current settings.',
@@ -208,7 +209,7 @@ const translations = {
 		'ui.officialCarList': 'offiziellen Forza-FH6-Autoliste',
 		'ui.outOfDate': 'Wenn die Autodaten veraltet sind, bitte',
 		'ui.createIssue': 'ein GitHub-Issue erstellen',
-		'ui.dataDate': 'Datenstand',
+		'ui.dataDate': 'Autodatenstand',
 		'ui.collection': 'Sammlung',
 		'ui.addOns': 'Erweiterungen',
 		'ui.lockCategory': 'Kategorie sperren',
@@ -250,6 +251,7 @@ const translations = {
 		'ui.exportJson': 'JSON exportieren',
 		'ui.importJson': 'JSON prüfen und importieren',
 		'ui.createShareUrl': 'Freigabelink erstellen',
+		'ui.shareUrl': 'Freigabelink',
 		'ui.exported': 'Einstellungen exportiert.',
 		'ui.imported': 'Einstellungen importiert und angewendet.',
 		'ui.confirmImport': 'Geprüfte Einstellungen importieren? Dadurch werden die aktuellen Einstellungen ersetzt.',
@@ -349,7 +351,7 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		Netherlands: 'Niederlande', Belgium: 'Belgien', Austria: 'Österreich', UK: 'Vereinigtes Königreich',
 		Switzerland: 'Schweiz', China: 'China', Korea: 'Korea', Mexico: 'Mexiko',
 		'New Zealand': 'Neuseeland', Argentina: 'Argentinien', Brazil: 'Brasilien',
-		Denmark: 'Dänemark', Finland: 'Finnland', India: 'Indien', Ireland: 'Irland',
+		Croatia: 'Kroatien', Denmark: 'Dänemark', Finland: 'Finnland', India: 'Indien', Ireland: 'Irland',
 		Poland: 'Polen', Russia: 'Russland', 'South Africa': 'Südafrika', Taiwan: 'Taiwan'
 	},
 	horizon_special: {
@@ -369,7 +371,7 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Ferrari vs. McLaren': 'Ferrari gegen McLaren'
 	},
 	race_type: {
-		Road: 'Streckenrennen', Dirt: 'Dirt-Rennen', Drag: 'Beschleunigungsrennen',
+		Road: 'Streckenrennen', Dirt: 'Dirt-Rennen', Drag: 'Drag-Rennen',
 		'Cross Country': 'Querfeldeinrennen', Touge: 'Touge', Street: 'Straßenrennen'
 	},
 	race_subtype: { Circuit: 'Rundkurs', Sprint: 'Sprint' },
@@ -498,7 +500,7 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 	tracktype: {
 		Road: 'Streckenrennen', Dirt: 'Dirt-Rennen', Street: 'Straßenrennen',
 		'Cross Country': 'Querfeldeinrennen', 'Cross-Country': 'Querfeldeinrennen',
-		Drag: 'Beschleunigungsrennen', Touge: 'Touge'
+		Drag: 'Drag-Rennen', Touge: 'Touge'
 	},
 	track_subtype: { Circuit: 'Rundkurs', Sprint: 'Sprint', Touge: 'Touge' },
 	pr_stunt_name: {
@@ -510,6 +512,12 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 		'Collection Journal': 'Sammeljournal', Loyalty: 'Treuebonus',
 		Seasonal: 'Saisonbelohnung', 'Treasure Cars': 'Schatzautos', Wheelspin: 'Wheelspin'
 	},
+	add_ons: {
+		'Car Pass': 'Autopass', 'Italian Passion Car Pack': 'Italienische-Leidenschaft-Autopaket',
+		'Partnership DLC': 'Partnerschafts-DLC', 'Preorder Bonus': 'Vorbestellerbonus',
+		'Time Attack Car Pack': 'Time-Attack-Autopaket', VIP: 'VIP',
+		'Welcome Pack': 'Willkommenspaket'
+	},
 	rarity: {
 		Common: 'Gewöhnlich', Rare: 'Selten', Epic: 'Episch', Legendary: 'Legendär',
 		'Forza Edition': 'Forza Edition', 'Barn Find': 'Scheunenfund', 'Treasure Car': 'Schatzauto'
@@ -520,13 +528,13 @@ const dataTranslations: Partial<Record<string, Record<string, string>>> = {
 	},
 	horizon_play_type: {
 		'Horizon Racing': 'Horizon-Rennen', 'Spec Racing': 'Talentrennen',
-		'Touge Showdown': 'Touge-Duell', 'Horizon Drift': 'Horizon-Drift',
-		'The Eliminator': 'Eliminator', 'Hide & Seek': 'Versteckspiel',
-		'Custom Racing': 'Benutzerdefiniertes Rennen', 'Custom Drift': 'Benutzerdefiniertes Driften',
-		'Series Champions Leaderboards': 'Serienmeister-Bestenlisten'
+		'Touge Showdown': 'Touge-Showdown', 'Horizon Drift': 'Horizon-Drift',
+		'The Eliminator': 'Der Eliminator', 'Hide & Seek': 'Versteckspiel',
+		'Custom Racing': 'Individuelles Rennen', 'Custom Drift': 'Individueller Drift'
 	},
 	horizon_track_type: {
-		Road: 'Streckenrennen', Dirt: 'Dirt-Rennen', 'Cross-Country': 'Querfeldeinrennen', Street: 'Straßenrennen'
+		Road: 'Streckenrennen', Dirt: 'Dirt-Rennen', 'Cross-Country': 'Querfeldeinrennen',
+		Street: 'Straßenrennen', Random: 'Zufällig'
 	},
 	horizon_class: { Random: 'Zufällig' },
 	horizon_drivetrain: { Random: 'Zufällig', AWD: 'Allrad', RWD: 'Heckantrieb' },

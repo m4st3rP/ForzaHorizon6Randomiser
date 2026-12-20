@@ -3,3 +3,42 @@
 html, body {
     @apply bg-neutral-950;
 }
+
+@keyframes marquee-ltr {
+    from {
+        transform: translateX(-50%);
+    }
+    to {
+        transform: translateX(0%);
+    }
+}
+
+.marquee-mask {
+    mask-image: linear-gradient(to right, transparent 0, black 0.75rem, black calc(100% - 0.75rem), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, black 0.75rem, black calc(100% - 0.75rem), transparent 100%);
+}
+
+.marquee-track {
+    display: inline-flex;
+    width: max-content;
+    will-change: transform;
+    animation: marquee-ltr var(--marquee-duration, 6s) linear infinite;
+}
+
+.group:hover .marquee-track,
+.group:focus-within .marquee-track,
+.marquee-viewport:hover .marquee-track {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .marquee-track {
+        animation: none;
+        transform: none;
+    }
+
+    .marquee-mask {
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+}
