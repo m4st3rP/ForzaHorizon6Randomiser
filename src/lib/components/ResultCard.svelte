@@ -63,7 +63,11 @@
         {#each result.results as res}
             <div
                 class="text-xl md:text-2xl font-semibold text-neutral-100 min-w-0 break-words"
-                title={res.omitted ? t(result.categoryId === 'car_class' ? 'ui.omittedTougeClass' : 'ui.omittedUnavailable', language) : undefined}
+                title={res.omitted
+                    ? t((res.omittedReason === 'touge' || (res.omittedReason === undefined && result.categoryId === 'car_class'))
+                        ? 'ui.omittedTougeClass'
+                        : 'ui.omittedUnavailable', language)
+                    : undefined}
             >
                 {res.omitted ? '---' : translateDataValue(result.categoryId, res.value, language) || '---'}
                 {#if res.details}

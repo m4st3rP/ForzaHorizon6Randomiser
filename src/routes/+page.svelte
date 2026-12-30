@@ -9,8 +9,10 @@
     import CategoryControls from '$lib/components/CategoryControls.svelte';
     import MarqueeText from '$lib/components/MarqueeText.svelte';
     import ResultCard from '$lib/components/ResultCard.svelte';
+    import RollStatusBanner from '$lib/components/RollStatusBanner.svelte';
     import { collectAcquisitionSources, collectTrackSubtypes, collectTrackTypes, deriveOptions, filterCars, filterRaces, parseDisplayOption } from '$lib/utils/options';
     import { adaptAppData } from '$lib/domain/adapter';
+    import { diagnoseRollShortfall, formatRollDiagnostic, type RecoveryActionId, type RollDiagnostic } from '$lib/domain/diagnostics';
     import { roll as rollDomain } from '$lib/domain/engine';
     import { writable, get } from 'svelte/store';
     import { createSettingsSession, tryClearSavedSettings, trySaveVersionedSettings, type SettingsSession, type SettingsSource } from '$lib/settings/persistence';
@@ -56,7 +58,11 @@
     let sessionSource: SettingsSource = $state('default');
     let settingsReady = false;
     let preserveStoredSettings = $state(false);
-    let rollStatus: string = $state('');
+    let rollDiagnostic: RollDiagnostic | null = $state(null);
+    let rollExtraMessages: string[] = $state([]);
+    let formattedRollDiagnostic = $derived(
+        rollDiagnostic ? formatRollDiagnostic(rollDiagnostic, language, customCategoryDefinitions) : null
+    );
     let settingsError: string = $state('');
     let confirmingReset = $state(false);
     let linkCopied = $state(false);
@@ -314,12 +320,24 @@
             adapted.request.locks = { ...adapted.request.locks, ...settings.locks };
         }
         const rolled = rollDomain(adapted.request);
-        rollStatus = rolled.shortfall
-            ? `${tr('ui.shortfall')}: ${rolled.shortfall} / ${rolled.requested}. ` +
-                `${rolled.availableCombinations === null ? '' : `${tr('ui.availableCombinations')}: ${rolled.availableCombinations}. `}` +
-                `${tr('ui.rollLimit')}: ${tr(`ui.reason.${rolled.reason ?? 'unknown'}`)}`
-            : '';
-        if (adapted.warnings.length) rollStatus = [rollStatus, ...adapted.warnings].filter(Boolean).join(' ');
+        rollDiagnostic = diagnoseRollShortfall({
+            rolled,
+            request: adapted.request,
+            activeCategories: settings.activeCategories,
+            cars,
+            races,
+            prStunts,
+            rangedBaseOptions,
+            customCategories: customCategoryDefinitions,
+            disabledAcquiredVia: settings.disabledAcquiredVia || [],
+            minCarClass: settings.minCarClass,
+            maxCarClass: settings.maxCarClass,
+            disabledTrackTypes: settings.disabledTrackTypes || [],
+            disabledTrackSubtypes: settings.disabledTrackSubtypes || [],
+            minLaps,
+            maxLaps
+        });
+        rollExtraMessages = [...adapted.warnings];
         resultPositions = {};
         unlockedResults = allDefinitions.filter(category => settings.activeCategories.includes(category.id))
             .map(category => {
@@ -328,7 +346,13 @@
                 const values: CategoryResult['results'] = Array.from({ length: rolled.requested }, (_, position) => {
                     const row = byPosition.get(position);
                     const value = row?.[category.id];
-                    if (value === undefined) return { value: '', omitted: true };
+                    if (value === undefined) {
+                        return {
+                            value: '',
+                            omitted: true,
+                            omittedReason: row && category.id === 'car_class' ? 'touge' : 'unavailable'
+                        };
+                    }
                     if (category.id === 'pr_stunt_name') {
                         const stuntDetails = row?.pr_stunt_type
                             ?? [...new Set(prStunts.filter(stunt => stunt.Name === value).map(stunt => stunt.Type).filter(Boolean))].join(' / ');
@@ -347,7 +371,52 @@
             currentUrl.searchParams.delete('seed');
             replaceSettingsUrl(currentSettingsDocument(seed, settings), currentUrl.toString(), replaceBrowserUrl);
         } catch (reason) {
-            rollStatus = [rollStatus, reason instanceof Error ? reason.message : String(reason)].filter(Boolean).join(' ');
+            rollExtraMessages = [...rollExtraMessages, reason instanceof Error ? reason.message : String(reason)];
+        }
+    }
+
+    function applyRecoveryAction(action: RecoveryActionId) {
+        switch (action) {
+            case 'enable-track-subtypes':
+                settingsStore.update(s => ({ ...s, disabledTrackSubtypes: [] }));
+                break;
+            case 'enable-track-types':
+                settingsStore.update(s => ({ ...s, disabledTrackTypes: [] }));
+                break;
+            case 'reset-track-filters':
+                settingsStore.update(s => ({ ...s, disabledTrackTypes: [], disabledTrackSubtypes: [] }));
+                break;
+            case 'enable-car-sources':
+                settingsStore.update(s => ({ ...s, disabledAcquiredVia: [] }));
+                break;
+            case 'reset-car-class-range':
+                settingsStore.update(s => ({
+                    ...s,
+                    minCarClass: DEFAULT_ROLL_SETTINGS.minCarClass,
+                    maxCarClass: DEFAULT_ROLL_SETTINGS.maxCarClass
+                }));
+                break;
+            case 'reset-car-filters':
+                settingsStore.update(s => ({
+                    ...s,
+                    disabledAcquiredVia: [],
+                    minCarClass: DEFAULT_ROLL_SETTINGS.minCarClass,
+                    maxCarClass: DEFAULT_ROLL_SETTINGS.maxCarClass
+                }));
+                break;
+            case 'reset-lap-range':
+                settingsStore.update(s => ({
+                    ...s,
+                    minLaps: DEFAULT_ROLL_SETTINGS.minLaps,
+                    maxLaps: DEFAULT_ROLL_SETTINGS.maxLaps
+                }));
+                break;
+            case 'unlock-all':
+                unlockAll();
+                break;
+            case 'disable-unique':
+                settingsStore.update(s => ({ ...s, uniqueCombinations: false }));
+                break;
         }
     }
 
@@ -474,7 +543,7 @@
                 copyResetTimer = undefined;
             }, 2000);
         } catch (reason) {
-            rollStatus = reason instanceof Error ? reason.message : String(reason);
+            rollExtraMessages = [reason instanceof Error ? reason.message : String(reason)];
         }
     }
 
@@ -809,7 +878,7 @@
                                 </label>
                             </div>
                             {#if cars.length > 0}
-                                <p class="text-xs text-neutral-500 tabular-nums">{tr('ui.poolIncludes')} {filteredCars.length} / {cars.length} {tr('ui.cars')}.</p>
+                                <p class="text-xs tabular-nums {filteredCars.length === 0 ? 'text-amber-300 font-medium' : 'text-neutral-500'}">{tr('ui.poolIncludes')} {filteredCars.length} / {cars.length} {tr('ui.cars')}.</p>
                             {/if}
                         </div>
                         {#if allTrackTypes.length > 0 || allTrackSubtypes.length > 0}
@@ -892,7 +961,7 @@
                                         </div>
                                     </div>
                                 {/if}
-                                <p class="text-xs text-neutral-500 tabular-nums">{tr('ui.poolIncludes')} {filteredRaces.length} / {races.length} {tr('ui.tracks')}.</p>
+                                <p class="text-xs tabular-nums {filteredRaces.length === 0 ? 'text-amber-300 font-medium' : 'text-neutral-500'}">{tr('ui.poolIncludes')} {filteredRaces.length} / {races.length} {tr('ui.tracks')}.</p>
                             </div>
                         {/if}
 
@@ -1047,7 +1116,7 @@
                                         </label>
                                     {/each}
                                 </div>
-                                <div class="text-xs text-neutral-500 mt-2">
+                                <div class="text-xs mt-2 {filteredCars.length === 0 ? 'text-amber-300 font-medium' : 'text-neutral-500'}">
                                     <p>{tr('ui.poolIncludes')} {filteredCars.length} / {cars.length} {tr('ui.cars')}.</p>
                                 </div>
                             {/if}
@@ -1089,9 +1158,11 @@
                             </button>
                         </div>
                     </div>
-                    {#if rollStatus}
-                        <p role="status" class="rounded-xl border border-amber-700/50 bg-amber-900/20 p-3 text-amber-200">{rollStatus}</p>
-                    {/if}
+                    <RollStatusBanner
+                        diagnostic={formattedRollDiagnostic}
+                        extraMessages={rollExtraMessages}
+                        onaction={applyRecoveryAction}
+                    />
 
                     {#if results.length > 0}
                         {@const carResults = results.filter(r => r.group === 'Car')}

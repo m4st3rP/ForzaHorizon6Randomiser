@@ -744,5 +744,54 @@ describe('Main Page Component', () => {
             expect(stored.customCategoryDefinitions).toEqual([]);
         });
     });
+
+    it('shows a clear diagnostic and recovery action when neither Circuit nor Sprint is allowed, and updates live in German', async () => {
+        seedStoredSettings({ activeCategories: ['car_class', 'tracktype'], outputCount: 1, uniqueCombinations: true });
+        render(Page);
+        const disableSubtypesBtn = await screen.findByTitle('Disable all track subtypes', {}, { timeout: 8000 });
+        await act(() => fireEvent.click(disableSubtypesBtn));
+
+        const status = await screen.findByRole('status', { name: 'No eligible data records found' });
+        expect(status.textContent).toContain('neither Circuit nor Sprint selected');
+        expect(status.textContent).toContain('Track: Type');
+
+        // Car Class omitted slot should say unavailable (not Touge) because no track rolled
+        const unavailableCells = screen.getAllByTitle('No value available for this slot');
+        expect(unavailableCells.length).toBeGreaterThanOrEqual(2);
+        expect(screen.queryByTitle(/Not applicable for Touge events/i)).toBeNull();
+
+        // Switching language updates the error banner immediately without re-rolling
+        const languageSelect = screen.getByRole('combobox', { name: 'Language' });
+        await act(() => fireEvent.change(languageSelect, { target: { value: 'de' } }));
+        expect(status.textContent).toContain('Keine geeigneten Datensätze gefunden');
+        expect(status.textContent).toContain('weder Rundkurs noch Sprint ausgewählt');
+
+        // Clicking the inline quick-fix button re-enables all track subtypes and clears the banner
+        const fixButton = screen.getByRole('button', { name: 'Alle Strecken-Untertypen aktivieren' });
+        await act(() => fireEvent.click(fixButton));
+
+        await waitFor(() => {
+            expect(savedSettings().disabledTrackSubtypes).toEqual([]);
+            expect(screen.queryByRole('status', { name: 'Keine geeigneten Datensätze gefunden' })).toBeNull();
+        });
+    });
+
+    it('explains incompatible car class ranges and resets them via the inline action', async () => {
+        seedStoredSettings({ activeCategories: ['car_class'], outputCount: 1, uniqueCombinations: true });
+        render(Page);
+        const minClass = await screen.findByLabelText('Minimum class', {}, { timeout: 8000 }) as HTMLSelectElement;
+        await act(() => fireEvent.change(minClass, { target: { value: 'X' } }));
+
+        const status = await screen.findByRole('status', { name: 'No eligible data records found' });
+        expect(status.textContent).toContain('No cars exist in the selected Car Class Range (X – X)');
+        expect(status.textContent).toContain('Car: Class');
+
+        await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reset car class range' })));
+        await waitFor(() => {
+            expect(savedSettings()).toMatchObject({ minCarClass: 'D', maxCarClass: 'X' });
+            expect(screen.queryByRole('status', { name: 'No eligible data records found' })).toBeNull();
+        });
+    });
 });
+
 

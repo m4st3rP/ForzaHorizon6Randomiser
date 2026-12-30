@@ -32,6 +32,7 @@ export interface DisplayOption {
     value: string;
     details?: string;
     omitted?: boolean;
+    omittedReason?: 'touge' | 'unavailable';
 }
 
 export type CategoryOptions = Record<string, DisplayOption[]>;
